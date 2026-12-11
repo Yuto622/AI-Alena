@@ -295,6 +295,8 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 #game-evo img { flex: 1; min-width: 0; height: 30px; object-fit: contain; }
 .gmsg { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: rgba(255, 255, 255, .55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); border-radius: 20px; animation: fade .25s; }
 .gcard { width: min(320px, 100%); text-align: center; padding: 24px 20px 20px; border-radius: 30px; background: var(--panel); box-shadow: 0 20px 44px -18px var(--shadow), 0 0 0 1px var(--line); }
+.primary.alt { background: var(--soft); color: var(--accent); box-shadow: none; margin-top: 10px; }
+.primary.alt:disabled { opacity: .5; }
 .gcard h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gcard p { margin: 0 0 6px; color: var(--sub); font-weight: 700; white-space: pre-line; }
 #oth-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 6px 10px 20px; }
@@ -470,8 +472,8 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
 
 <dialog id="menu">
   <h2>せってい</h2>
-  <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ふたりで交互に</small></button>
-  <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ふたりで交互に打つ対戦</small></button>
+  <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ひとりでも、ふたりで交互にも</small></button>
+  <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ひとりならハムくんと、ふたりなら交互に対戦</small></button>
   <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
@@ -506,7 +508,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   </div>
   <div id="game-tally"></div>
   <div id="game-field"><canvas id="game-canvas"></canvas>
-    <div class="gmsg" id="game-msg" hidden><div class="gcard"><h2 id="game-msg-title"></h2><p id="game-msg-text"></p><button class="primary" id="game-act" type="button"></button></div></div></div>
+    <div class="gmsg" id="game-msg" hidden><div class="gcard"><h2 id="game-msg-title"></h2><p id="game-msg-text"></p><button class="primary" id="game-solo" type="button"></button><button class="primary alt" id="game-act" type="button"></button></div></div></div>
   <div id="game-evo" aria-hidden="true"></div>
 </div>
 <div id="oth" hidden>
@@ -522,7 +524,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   </div>
   <div id="oth-tally"></div>
   <div id="oth-wrap"><div id="oth-board"></div>
-    <div class="gmsg" id="oth-msg" hidden><div class="gcard"><h2 id="oth-msg-title"></h2><p id="oth-msg-text"></p><button class="primary" id="oth-act" type="button"></button></div></div></div>
+    <div class="gmsg" id="oth-msg" hidden><div class="gcard"><h2 id="oth-msg-title"></h2><p id="oth-msg-text"></p><button class="primary" id="oth-cpu" type="button"></button><button class="primary alt" id="oth-act" type="button"></button></div></div></div>
 </div>
 <dialog id="avatar-dlg">
   <h2>アイコンをえらぶ</h2>
@@ -978,7 +980,7 @@ function initGames() {
   gameUI = createGameUI({ stickerSrc, buzz, send: wsSend, ctxInfo: gameCtx });
   othUI = createOthelloUI({ stickerSrc, buzz, send: wsSend, ctxInfo: gameCtx });
 }
-function openGame(ui) { if (!partnerId()) return toast("相手が来てから遊べるはむ"); $("menu").close(); ui.open(); }
+function openGame(ui) { $("menu").close(); ui.open(); }
 // ---- アイコン ----
 function avatarOf(id) {
   const a = roomMembers.find((m) => m.id === id)?.avatar ?? "";

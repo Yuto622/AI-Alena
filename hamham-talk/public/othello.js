@@ -56,6 +56,30 @@ export function applyMove(st, by, i) {
   return { ...st, board, turn, over, passed, winner, last: i, flipped };
 }
 
+// ひとりで遊ぶときの相手「ハムくん」。角を取り、角のとなりを避け、多く返せる手をえらぶ（少しだけ迷う）
+const WEIGHT = [
+  100, -20, 10, 5, 5, 10, -20, 100,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+  10, -2, 3, 1, 1, 3, -2, 10,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  5, -2, 1, 0, 0, 1, -2, 5,
+  10, -2, 3, 1, 1, 3, -2, 10,
+  -20, -50, -2, -2, -2, -2, -50, -20,
+  100, -20, 10, 5, 5, 10, -20, 100,
+];
+export function cpuPick(board, color, rand = Math.random) {
+  const moves = legalMoves(board, color);
+  if (!moves.length) return -1;
+  let bestMove = moves[0], bestScore = -Infinity;
+  for (const m of moves) {
+    const f = flipsFor(board, m, color).length;
+    const sc = WEIGHT[m] + f * 1.5 + rand() * 6;
+    if (sc > bestScore) { bestScore = sc; bestMove = m; }
+  }
+  return bestMove;
+}
+export const CPU_ID = 0;   // メンバー ID は 1 から始まるので、0 は「ハムくん」
+
 // ---------------------------------------------------------------------------
 // ここから画面まわり（ブラウザだけで使う）
 // ---------------------------------------------------------------------------
@@ -63,7 +87,11 @@ export function applyMove(st, by, i) {
 export function createOthelloUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
   const $ = (id) => document.getElementById(id);
   const boardEl = $("oth-board");
-  let st = null, tally = null, prevBoard = null, cells = [];
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  // mode: null(えらぶ) / "cpu"(ひとり。ハムくんと) / "duo"(ふたり)
+  let mode = null, duoSt = null, cpuSt = null, tally = null, prevBoard = null, cells = [], cpuTimer = 0;
+  let record = (() => { try { return JSON.parse(store.get("othCpu") ?? "null") ?? { w: 0, l: 0, d: 0 }; } catch { return { w: 0, l: 0, d: 0 }; } })();
+  const cur = () => (mode === "cpu" ? cpuSt : mode === "duo" ? duoSt : null);
 
   for (let i = 0; i < 64; i++) {
     const b = document.createElement("button");
@@ -71,12 +99,37 @@ export function createOthelloUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) 
     b.addEventListener("click", () => place(i));
     boardEl.append(b); cells.push(b);
   }
-  const colorOf = () => { const c = ctxInfo(); return !st ? null : st.black === c.meId ? "b" : st.white === c.meId ? "w" : null; };
-  const myTurn = () => st && !st.over && colorOf() === st.turn;
+  const nameOf = (id) => (id === CPU_ID ? "ハムくん" : ctxInfo().nameOf(id));
+  const colorOf = () => { const c = ctxInfo(), st = cur(); return !st ? null : st.black === c.meId ? "b" : st.white === c.meId ? "w" : null; };
+  const myTurn = () => { const st = cur(); return st && !st.over && colorOf() === st.turn; };
 
   function place(i) {
+    const st = cur();
     if (!myTurn() || !flipsFor(st.board, i, st.turn).length) return;
-    send({ t: "game", g: "othello", a: "move", i });
+    if (mode === "duo") return send({ t: "game", g: "othello", a: "move", i });
+    cpuSt = applyMove(st, ctxInfo().meId, i); afterLocal();
+  }
+  function afterLocal() {
+    render();
+    if (cpuSt.over) return finishCpu();
+    if (cpuSt.turn === "w") {                       // ハムくんの番（少し考えてから打つ）
+      clearTimeout(cpuTimer);
+      cpuTimer = setTimeout(() => {
+        if (mode !== "cpu" || !cpuSt || cpuSt.over || cpuSt.turn !== "w") return;
+        const mv = cpuPick(cpuSt.board, "w");
+        const next = applyMove(cpuSt, CPU_ID, mv);
+        if (next) { cpuSt = next; afterLocal(); }
+      }, 650);
+    }
+  }
+  function finishCpu() {
+    const me = ctxInfo().meId;
+    if (cpuSt.winner === me) record.w++; else if (cpuSt.winner === null) record.d++; else record.l++;
+    store.set("othCpu", JSON.stringify(record)); render();
+  }
+  function startCpu() {
+    clearTimeout(cpuTimer);
+    cpuSt = newGame(ctxInfo().meId, CPU_ID); mode = "cpu"; prevBoard = null; cells.forEach((el) => { el.dataset.c = "?"; }); render();
   }
   function disc(color) {
     const d = document.createElement("div"); d.className = `disc ${color}`;
@@ -84,8 +137,8 @@ export function createOthelloUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) 
     return d;
   }
   function render() {
-    const c = ctxInfo();
-    const nameOfColor = (col) => c.nameOf(col === "b" ? st?.black : st?.white);
+    const c = ctxInfo(), st = cur();
+    const nameOfColor = (col) => nameOf(col === "b" ? st?.black : st?.white);
     const cnt = st ? count(st.board) : { b: 2, w: 2 };
     for (const col of ["b", "w"]) {
       $(`oth-${col}-name`).textContent = st ? nameOfColor(col) : "";
@@ -112,29 +165,44 @@ export function createOthelloUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) 
     prevBoard = st?.board ?? null;
     $("oth-turn").textContent = !st ? "" : st.over ? "おしまい" : st.passed ? `${nameOfColor(st.passed)}は打てないのでパス！ ${nameOfColor(st.turn)}のばん` : myTurn() ? "あなたのばん！" : `${nameOfColor(st.turn)}のばん…`;
     const me = c.meId, you = c.partnerId;
-    $("oth-tally").textContent = tally?.othello ? `通算 ${c.nameOf(me)} ${tally.othello[me] ?? 0}勝 - ${c.nameOf(you)} ${tally.othello[you] ?? 0}勝` : "";
+    $("oth-tally").textContent = mode === "cpu" ? `ハムくんとの成績 ${record.w}勝 ${record.l}敗 ${record.d}分` : tally?.othello ? `通算 ${c.nameOf(me)} ${tally.othello[me] ?? 0}勝 - ${c.nameOf(you)} ${tally.othello[you] ?? 0}勝` : "";
     const msg = $("oth-msg");
+    $("oth-act").disabled = !you;
     if (!st || st.over) {
       msg.hidden = false;
-      if (!st) { $("oth-msg-title").textContent = "はむはむオセロ"; $("oth-msg-text").textContent = "ふたりで交互に打つはむ。はさんだコマをひっくり返して、多いほうがかち！"; $("oth-act").textContent = "はじめる"; }
+      $("oth-cpu").textContent = st?.over && mode === "cpu" ? "もういちど" : "ひとりでやる（ハムくんと）";
+      $("oth-act").textContent = st?.over && mode === "duo" ? "もういちど" : "ふたりでやる";
+      if (!st) { $("oth-msg-title").textContent = "はむはむオセロ"; $("oth-msg-text").textContent = "はさんだコマをひっくり返して、多いほうがかち！\nひとりならハムくんと、ふたりなら交互に対戦はむ🐹"; }
       else {
         const w = st.winner, n = count(st.board);
-        $("oth-msg-title").textContent = w ? (w === me ? "あなたのかち！🎉" : `${c.nameOf(w)}のかち！`) : "ひきわけ🤝";
-        $("oth-msg-text").textContent = `${nameOfColor("b")} ${n.b} - ${n.w} ${nameOfColor("w")}`; $("oth-act").textContent = "もういちど";
+        $("oth-msg-title").textContent = w !== null && w !== undefined ? (w === me ? "あなたのかち！🎉" : `${nameOf(w)}のかち！`) : "ひきわけ🤝";
+        $("oth-msg-text").textContent = `${nameOfColor("b")} ${n.b} - ${n.w} ${nameOfColor("w")}`;
       }
     } else msg.hidden = true;
   }
   function setState(next, nextTally) {
-    const wasMine = myTurn(), prev = st;
-    st = next; tally = nextTally ?? tally;
-    if (!st || (prev && prev.board === st.board)) prevBoard = st ? st.board : null;
+    const wasMine = mode === "duo" && myTurn(), prev = duoSt;
+    duoSt = next; tally = nextTally ?? tally;
+    if (mode === "cpu") { render(); return; }
+    mode = next ? "duo" : null;
+    if (!next || (prev && prev.board === next.board)) prevBoard = next ? next.board : null;
     render();
-    if (st && !st.over && !wasMine && myTurn() && !$("oth").hidden) buzz(40);
+    if (next && !next.over && !wasMine && myTurn() && !$("oth").hidden) buzz(40);
   }
-  function open() { $("oth").hidden = false; prevBoard = null; cells.forEach((el) => { el.dataset.c = "?"; }); render(); }
-  function close() { $("oth").hidden = true; }
+  function open() {
+    $("oth").hidden = false; prevBoard = null; cells.forEach((el) => { el.dataset.c = "?"; });
+    if (!(mode === "cpu" && cpuSt && !cpuSt.over)) mode = duoSt ? "duo" : null;
+    render();
+    if (mode === "cpu" && cpuSt && !cpuSt.over && cpuSt.turn === "w") afterLocal();   // 閉じている間に止まっていたら再開
+  }
+  function close() { $("oth").hidden = true; clearTimeout(cpuTimer); }
   $("oth-back").addEventListener("click", close);
-  $("oth-act").addEventListener("click", () => { if (ctxInfo().partnerId) send({ t: "game", g: "othello", a: "new" }); });
-  $("oth-restart").addEventListener("click", () => { if (st && !st.over && !confirm("いまのゲームをやめて、はじめからにするはむ？")) return; send({ t: "game", g: "othello", a: "new" }); });
+  $("oth-cpu").addEventListener("click", startCpu);
+  $("oth-act").addEventListener("click", () => { if (ctxInfo().partnerId) { mode = "duo"; send({ t: "game", g: "othello", a: "new" }); } });
+  $("oth-restart").addEventListener("click", () => {
+    const st = cur();
+    if (st && !st.over && !confirm("いまのゲームをやめて、はじめからにするはむ？")) return;
+    if (mode === "cpu") startCpu(); else if (ctxInfo().partnerId) send({ t: "game", g: "othello", a: "new" });
+  });
   return { open, close, setState, isOpen: () => !$("oth").hidden };
 }

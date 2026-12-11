@@ -174,7 +174,11 @@ export function createGameUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
   const $ = (id) => document.getElementById(id);
   const canvas = $("game-canvas"), ctx = canvas.getContext("2d");
   const imgs = TIERS.map((t) => { const i = new Image(); i.src = stickerSrc(t.n); return i; });
-  let st = null, tally = null, sim = null, queue = [], aimX = W / 2, raf = 0, last = 0, acc = 0, running = false, sparks = [], endSent = false;
+  // mode: null(えらぶ) / "solo"(ひとり) / "duo"(ふたりで交互)
+  let mode = null, duoSt = null, solo = null, tally = null, sim = null, queue = [], aimX = W / 2, raf = 0, last = 0, acc = 0, running = false, sparks = [], endSent = false, newBest = false;
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+  let best = Number(store.get("suikaBest") ?? 0) || 0;
+  const cur = () => (mode === "solo" ? solo : mode === "duo" ? duoSt : null);
 
   function fit() {                  // 画面の大きさに合わせて、箱をいっぱいに拡大・縮小
     const box = $("game-field"), s = Math.min(box.clientWidth / W, box.clientHeight / H) || 1;
@@ -185,48 +189,77 @@ export function createGameUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
   }
   function renderEvo() {
     const evo = $("game-evo"); if (evo.childElementCount) return;
-    TIERS.forEach((t, i) => { const im = new Image(); im.src = stickerSrc(t.n); im.alt = ""; evo.append(im); });
+    TIERS.forEach((t) => { const im = new Image(); im.src = stickerSrc(t.n); im.alt = ""; evo.append(im); });
   }
-  const turnOf = () => { const c = ctxInfo(); return st && !st.over ? (st.drops.length % 2 === 0 ? st.first : (st.first === c.meId ? c.partnerId : c.meId)) : null; };
+  const turnOf = () => {
+    const st = cur(), c = ctxInfo();
+    if (!st || st.over) return null;
+    if (mode === "solo") return c.meId;
+    return st.drops.length % 2 === 0 ? st.first : st.first === c.meId ? c.partnerId : c.meId;
+  };
   const myTurn = () => ctxInfo().meId === turnOf();
 
   function rebuild() {              // 記録から盤面を作りなおす（開いたとき・新しいゲームのとき）
-    sparks = []; queue = []; endSent = false;
+    sparks = []; queue = []; endSent = false; newBest = false;
+    const st = cur();
     if (!st) { sim = null; return; }
     sim = new Sim(st.seed); sim.fastForward(st.drops);
   }
+  // ひとりのときは、サーバーを通さず自分の端末の中だけで進める
+  function dispatch(msg) {
+    if (mode !== "solo") return send(msg);
+    if (msg.a === "drop") { const d = { x: msg.x, by: ctxInfo().meId }; solo.drops.push(d); queue.push(d); }
+    else if (msg.a === "end" && !solo.over) {
+      solo.over = true; solo.scores = msg.scores;
+      const sc = msg.scores[ctxInfo().meId] ?? 0;
+      if (sc > best) { best = sc; store.set("suikaBest", String(best)); newBest = true; }
+      ui();
+    }
+  }
+  function startSolo() {
+    solo = { seed: crypto.getRandomValues(new Uint32Array(1))[0], drops: [], first: ctxInfo().meId, over: false, scores: {}, winner: null };
+    mode = "solo"; rebuild(); ui();
+  }
   function setState(next, nextTally) {
-    const prev = st; st = next; tally = nextTally ?? tally;
-    if (!st) { sim = null; ui(); return; }
-    if (!sim || !prev || prev.seed !== st.seed) rebuild();
-    else for (let i = sim.n + queue.length; i < st.drops.length; i++) queue.push(st.drops[i]);   // 新しい手は、いまの動きが止まってから再生
+    const prev = duoSt; duoSt = next; tally = nextTally ?? tally;
+    if (mode === "solo") { ui(); return; }
+    mode = next ? "duo" : null;
+    if (!next) { sim = null; ui(); return; }
+    if (!sim || !prev || prev.seed !== next.seed) rebuild();
+    else for (let i = sim.n + queue.length; i < next.drops.length; i++) queue.push(next.drops[i]);   // 新しい手は、いまの動きが止まってから再生
     ui();
   }
   function ui() {
-    const c = ctxInfo(), me = c.meId, you = c.partnerId;
-    $("game-me-name").textContent = c.nameOf(me); $("game-you-name").textContent = c.nameOf(you);
-    $("game-me-score").textContent = sim?.scores[me] ?? 0; $("game-you-score").textContent = sim?.scores[you] ?? 0;
-    const t = turnOf();
-    $("game-me").classList.toggle("turn", t === me); $("game-you").classList.toggle("turn", t === you);
+    const c = ctxInfo(), me = c.meId, you = c.partnerId, st = cur(), t = turnOf(), solom = mode === "solo";
+    $("game-me-name").textContent = solom ? "あなた" : c.nameOf(me);
+    $("game-you-name").textContent = solom ? "ベスト" : c.nameOf(you);
+    $("game-me-score").textContent = sim?.scores[me] ?? 0;
+    $("game-you-score").textContent = solom ? best : sim?.scores[you] ?? 0;
+    $("game-me").classList.toggle("turn", t === me && !solom); $("game-you").classList.toggle("turn", !!t && t === you);
     const falling = !!sim && (sim.busy || queue.length > 0);   // 落ちている間は、まだ次を落とせない
-    $("game-turn").textContent = !st ? "" : st.over ? "おしまい" : falling ? "ころころ…" : t === me ? "あなたのばん！" : `${c.nameOf(t)}のばん…`;
-    $("game-tally").textContent = tally?.suika ? `通算 ${c.nameOf(me)} ${tally.suika[me] ?? 0}勝 - ${c.nameOf(you)} ${tally.suika[you] ?? 0}勝` : "";
+    $("game-turn").textContent = !st ? "" : st.over ? "おしまい" : falling ? "ころころ…" : solom ? "おとしてね" : t === me ? "あなたのばん！" : `${c.nameOf(t)}のばん…`;
+    $("game-tally").textContent = !solom && tally?.suika ? `通算 ${c.nameOf(me)} ${tally.suika[me] ?? 0}勝 - ${c.nameOf(you)} ${tally.suika[you] ?? 0}勝` : "";
     const msg = $("game-msg");
     if (!st || st.over) {
       msg.hidden = false;
-      if (!st) { $("game-msg-title").textContent = "はむはむ合体ゲーム"; $("game-msg-text").textContent = "同じスタンプをぶつけて合体！\nふたりで交互に落として、いちばん大きい「大好き」をめざすはむ💕\nあふれたらおしまい。点数が高い人のかち！"; $("game-act").textContent = "はじめる"; }
+      $("game-solo").textContent = st?.over && solom ? "もういちど" : "ひとりでやる";
+      $("game-act").textContent = st?.over && !solom ? "もういちど" : "ふたりでやる";
+      $("game-act").disabled = !you;
+      if (!st) { $("game-msg-title").textContent = "はむはむ合体ゲーム"; $("game-msg-text").textContent = "同じスタンプをぶつけて合体！\nいちばん大きい「大好き」をめざすはむ💕\nふたりなら交互に落として、点数が高い人のかち！"; }
+      else if (solom) { const sc = sim?.scores[me] ?? 0; $("game-msg-title").textContent = newBest ? "ベスト更新！🎉" : "おしまい！"; $("game-msg-text").textContent = `${sc}点\nベスト ${best}点`; }
       else {
-        const w = st.winner; const sc = st.scores ?? {};
+        const w = st.winner, sc = st.scores ?? {};
         $("game-msg-title").textContent = w ? (w === me ? "あなたのかち！🎉" : `${c.nameOf(w)}のかち！`) : "ひきわけ🤝";
-        $("game-msg-text").textContent = `${c.nameOf(me)} ${sc[me] ?? 0}点 - ${c.nameOf(you)} ${sc[you] ?? 0}点`; $("game-act").textContent = "もういちど";
+        $("game-msg-text").textContent = `${c.nameOf(me)} ${sc[me] ?? 0}点 - ${c.nameOf(you)} ${sc[you] ?? 0}点`;
       }
     } else msg.hidden = true;
     const n = sim && st ? sim.tier(sim.n + (queue.length ? 0 : 1)) : 0; $("game-next").src = stickerSrc(TIERS[n].n);
   }
   function drop() {
+    const st = cur();
     if (!st || st.over || !sim || sim.busy || queue.length || sim.n !== st.drops.length || !myTurn()) return;
     const r = TIERS[sim.tier(sim.n)].r, x = Math.round(Math.max(r, Math.min(W - r, aimX)) * 100) / 100;
-    send({ t: "game", g: "suika", a: "drop", x });
+    dispatch({ t: "game", g: "suika", a: "drop", x });
   }
   const xOf = (e) => { const r = canvas.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * W; };
   canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture?.(e.pointerId); aimX = xOf(e); e.preventDefault(); });
@@ -251,7 +284,7 @@ export function createGameUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
   function draw() {
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillRect(0, 0, W, H);
-    const w = sim?.world;
+    const w = sim?.world, st = cur();
     const hot = w && w.dangerT > 0.2;
     ctx.save(); ctx.setLineDash([8, 7]); ctx.lineWidth = 2; ctx.strokeStyle = hot ? "#ff4d6d" : "rgba(255,120,150,.55)";
     ctx.beginPath(); ctx.moveTo(0, LINE); ctx.lineTo(W, LINE); ctx.stroke(); ctx.restore();
@@ -278,8 +311,8 @@ export function createGameUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
           for (let i = 0; i < (ev.type === "vanish" ? 18 : 6); i++) sparks.push({ x: ev.x, y: ev.y, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 120, life: 1, size: 14 + Math.random() * 10, ch: ["✨", "💕", "⭐"][i % 3] });
         }
         if (wasBusy && !sim.busy) {
-          ui();
-          if (sim.world.over && st && !st.over && !endSent) { endSent = true; send({ t: "game", g: "suika", a: "end", scores: sim.scores }); }
+          const st = cur(); ui();
+          if (sim.world.over && st && !st.over && !endSent) { endSent = true; dispatch({ t: "game", g: "suika", a: "end", scores: sim.scores }); }
         }
       }
     } else acc = 0;
@@ -289,13 +322,20 @@ export function createGameUI({ stickerSrc, buzz = () => {}, send, ctxInfo }) {
     raf = requestAnimationFrame(tick);
   }
   function open() {
-    $("game").hidden = false; renderEvo(); fit(); rebuild(); ui();
+    $("game").hidden = false; renderEvo(); fit();
+    if (mode === "solo" && solo && !solo.over) { /* ひとりの途中ならそのまま */ } else { mode = duoSt ? "duo" : null; rebuild(); }
+    ui();
     running = true; last = performance.now(); acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
   }
   function close() { running = false; cancelAnimationFrame(raf); $("game").hidden = true; }
   $("game-back").addEventListener("click", close);
-  $("game-act").addEventListener("click", () => { if (ctxInfo().partnerId) send({ t: "game", g: "suika", a: "new" }); });
-  $("game-restart").addEventListener("click", () => { if (st && !st.over && !confirm("いまのゲームをやめて、はじめからにするはむ？")) return; send({ t: "game", g: "suika", a: "new" }); });
+  $("game-solo").addEventListener("click", startSolo);
+  $("game-act").addEventListener("click", () => { if (ctxInfo().partnerId) { mode = "duo"; send({ t: "game", g: "suika", a: "new" }); } });
+  $("game-restart").addEventListener("click", () => {
+    const st = cur();
+    if (st && !st.over && !confirm("いまのゲームをやめて、はじめからにするはむ？")) return;
+    if (mode === "solo") startSolo(); else if (ctxInfo().partnerId) send({ t: "game", g: "suika", a: "new" });
+  });
   window.addEventListener("resize", () => { if (!$("game").hidden) fit(); });
   return { open, close, setState, isOpen: () => !$("game").hidden };
 }

@@ -49,7 +49,7 @@ test("節目の日", () => {
 
 // ---- ふたりで遊ぶゲーム ----
 import { Sim, World, TIERS, LINE } from "./public/game.js";
-import { newGame, applyMove, legalMoves, count } from "./public/othello.js";
+import { newGame, applyMove, legalMoves, count, cpuPick, CPU_ID } from "./public/othello.js";
 
 test("合体ゲーム: 同じ記録からは、どの端末でも同じ盤面になる", () => {
   const drops = Array.from({ length: 70 }, (_, i) => ({ x: 25 + ((i * 97) % 310), by: (i % 2) + 1 }));
@@ -89,4 +89,22 @@ test("オセロ: ランダムに最後まで打つとちゃんと終わり、勝
   }
   assert.ok(s.over); const c = count(s.board);
   assert.equal(s.winner, c.b === c.w ? null : c.b > c.w ? 1 : 2);
+});
+
+test("オセロ: ハムくん(CPU)はいつも打てる場所を選び、ランダムな相手より強い", () => {
+  let cpuWins = 0, n = 40;
+  for (let g = 0; g < n; g++) {
+    let st = newGame(1, CPU_ID);
+    for (let i = 0; i < 200 && !st.over; i++) {
+      const moves = legalMoves(st.board, st.turn);
+      const mv = st.turn === "w" ? cpuPick(st.board, "w") : moves[Math.floor(Math.random() * moves.length)];
+      if (st.turn === "w") assert.ok(moves.includes(mv));
+      st = applyMove(st, st.turn === "b" ? 1 : CPU_ID, mv);
+      assert.ok(st);
+    }
+    assert.ok(st.over);
+    if (st.winner === CPU_ID) cpuWins++;
+  }
+  assert.ok(cpuWins >= n * 0.7, `CPU won only ${cpuWins}/${n}`);
+  assert.equal(cpuPick(".".repeat(64), "w"), -1);
 });
