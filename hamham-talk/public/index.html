@@ -160,6 +160,18 @@ header .days.hot {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cg fill='%23f0607c' fill-opacity='.07'%3E%3Cpath d='M26 40c-9-6-14-12-14-19 0-6 4-10 9-10 3 0 5 1 5 4 0-3 2-4 5-4 5 0 9 4 9 10 0 7-5 13-14 19z' transform='translate(4 2) scale(.9)'/%3E%3Ccircle cx='96' cy='88' r='7'/%3E%3Ccircle cx='82' cy='76' r='3.6'/%3E%3Ccircle cx='96' cy='71' r='3.6'/%3E%3Ccircle cx='110' cy='76' r='3.6'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 132px;
 }
+/* 背景で踊るスタンプたち */
+#dance { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#dance img { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: auto; opacity: var(--op, .3);
+  transform-origin: 50% 100%; will-change: transform; animation: var(--a) var(--t) ease-in-out var(--d) infinite;
+  filter: drop-shadow(0 4px 6px hsl(var(--h) 50% 40% / .25)); }
+@keyframes hop { 0%, 100% { transform: translateY(0) scale(1, 1) rotate(-4deg); } 12% { transform: translateY(0) scale(1.08, .88) rotate(-4deg); }
+  35% { transform: translateY(-26px) scale(.95, 1.06) rotate(5deg); } 58% { transform: translateY(0) scale(1.08, .9) rotate(-2deg); } 72% { transform: translateY(-9px) rotate(3deg); } }
+@keyframes sway { 0%, 100% { transform: rotate(-11deg) translateX(-6px); } 50% { transform: rotate(11deg) translateX(6px); } }
+@keyframes wiggle { 0%, 100% { transform: rotate(0) scale(1); } 15% { transform: rotate(-9deg) scale(1.05); } 30% { transform: rotate(9deg) scale(1.05); }
+  45% { transform: rotate(-6deg); } 60% { transform: rotate(5deg); } 75% { transform: rotate(0) scale(1); } }
+@keyframes twirl { 0%, 100% { transform: translateY(0) rotate(-6deg); } 30% { transform: translateY(-18px) rotate(10deg) scale(1.05); }
+  50% { transform: translateY(-4px) rotate(-10deg); } 75% { transform: translateY(-14px) rotate(6deg); } }
 #log { position: relative; z-index: 1; flex: 1; min-width: 0; overflow-y: auto; padding: 14px 12px 10px; display: flex; flex-direction: column; gap: 3px;
   overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; }
 #log::-webkit-scrollbar { display: none; }
@@ -280,6 +292,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 
 @media (prefers-reduced-motion: reduce) {
   .fx span { animation: none; opacity: .15; }
+  #dance img { animation: none; }
   .row.pop, .row.pop .stk, .card, .sp-card, header .avatar, .card .logo img, #empty img { animation: none; }
 }
 </style>
@@ -314,6 +327,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   <div id="banner" hidden><span>まだひとりはむ。招待リンクを送って、あの人を呼ぶはむ🐹</span><button id="invite-btn">リンクをコピー</button></div>
   <div id="notify-banner" class="banner" hidden><span id="notify-text"></span><button id="notify-on">オンにする</button><button id="notify-x" class="x" aria-label="とじる">✕</button></div>
   <div id="logwrap">
+    <div id="dance" aria-hidden="true"></div>
     <div class="fx" id="fx"></div>
     <div id="log" aria-live="polite"></div>
     <button id="down" type="button" hidden aria-label="いちばん下へ"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg><span id="unread" hidden></span></button>
@@ -567,6 +581,7 @@ function startChat() {
       $("grid-img").hidden = t.dataset.tab !== "img"; $("grid-emo").hidden = t.dataset.tab !== "emo";
     });
   }
+  buildDance();
   connect();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js")
@@ -575,6 +590,25 @@ function startChat() {
       .catch(() => {});
   }
   showNotifyBanner();
+}
+/** 背景でゆらゆら踊るスタンプ（ふきだしの後ろ。タップはじゃましない） */
+function buildDance() {
+  const spots = [   // [スタンプ, 左%, 上%, 幅px, 動き, 秒, おくれ, ふだんの濃さ]
+    ["bunny", 4, 10, 74, "hop", 2.6, 0, 1], ["bee", 76, 7, 66, "twirl", 3.4, -1, 1], ["sushi", 80, 36, 60, "wiggle", 3.8, -2, 1],
+    ["hug", 3, 40, 84, "sway", 4.2, -.5, 1], ["onigiri", 8, 70, 58, "hop", 2.9, -1.6, 1], ["sleep", 70, 68, 90, "sway", 4.8, -3, 1],
+    ["sandwich", 40, 82, 62, "wiggle", 3.5, -.8, 1], ["bunnyback", 56, 20, 58, "twirl", 3.1, -2.2, .8],
+    ["daisuki", 30, 48, 88, "sway", 5.2, -1.2, .6], ["doctor", 52, 56, 70, "hop", 3.2, -2.6, .7],
+  ];
+  const box = $("dance"); box.replaceChildren();
+  for (const [name, x, y, w, anim, t, d, k] of spots) {
+    const im = document.createElement("img");
+    im.src = stickerSrc(name); im.alt = ""; im.decoding = "async"; im.draggable = false;
+    const st = im.style;
+    st.setProperty("--x", `${x}%`); st.setProperty("--y", `${y}%`); st.setProperty("--w", `${w}px`);
+    st.setProperty("--a", anim); st.setProperty("--t", `${t}s`); st.setProperty("--d", `${d}s`);
+    st.setProperty("--op", String(.26 * k));
+    box.append(im);
+  }
 }
 function setPartner(name) {
   $("partner").textContent = name ? `${name} 💕` : "ハムハムトーク";
