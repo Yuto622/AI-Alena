@@ -137,7 +137,7 @@ export class Room extends DurableObject {
       const { id } = this.sql
         .exec("INSERT INTO members (name, token, pass) VALUES (?, ?, ?) RETURNING id", name, randomHex(24), pass)
         .one();
-      this.broadcast({ t: "partner", name });
+      this.broadcast({ t: "partner", name, id });
       return json({ token: this.newSession(id) });
     }
 
@@ -231,6 +231,8 @@ export class Room extends DurableObject {
       partner: partner?.name ?? null,
       partnerRead: partner?.read_id ?? 0,
       anniversary: this.get("anniversary"),
+      members: members.map(({ id, name }) => ({ id, name })),
+      birthdays: JSON.parse(this.get("birthdays") ?? "{}"),
       messages,
     };
   }
@@ -274,6 +276,15 @@ export class Room extends DurableObject {
       this.broadcast({ t: "read", by: meId, id });
     } else if (data.t === "vis") {
       ws.serializeAttachment({ ...att, visible: !!data.v, seen: Date.now() });
+    } else if (data.t === "bday") {
+      // ふたりの誕生日（どちらのぶんも、どちらでも入力できる）
+      const id = Number(data.id);
+      if (!this.members().some((m) => m.id === id)) return;
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : "";
+      const all = JSON.parse(this.get("birthdays") ?? "{}");
+      if (date) all[id] = date; else delete all[id];
+      this.set("birthdays", JSON.stringify(all));
+      this.broadcast({ t: "bday", id, date });
     } else if (data.t === "anniv") {
       const date = /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : "";
       this.set("anniversary", date);

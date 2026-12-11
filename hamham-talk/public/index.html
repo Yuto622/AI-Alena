@@ -5,151 +5,291 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ハムハムトーク</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#FFF6EE" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#221A1C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFF3EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1D1514" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ハムハム">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap">
 <style>
+/* ============ いろ（--h: メインの色相 / --h2: 背景のもうひとつの色相。節目の日はここを差しかえる） ============ */
 :root {
-  --bg: #FFF6EE; --panel: #FFFFFF; --ink: #4A3228; --sub: #A58A7C; --line: #F1E1D6;
-  --mine: #FF8FA3; --mine-ink: #FFFFFF; --theirs: #FFFFFF; --accent: #F0607C; --soft: #FFE3E8;
+  --h: 350; --h2: 22;
+  --bg: hsl(var(--h2) 100% 97%);
+  --bg-art:
+    radial-gradient(70% 45% at 0% 0%, hsl(var(--h) 100% 93% / .95), transparent 70%),
+    radial-gradient(60% 45% at 100% 18%, hsl(var(--h2) 100% 91% / .9), transparent 70%),
+    radial-gradient(80% 55% at 40% 105%, hsl(var(--h) 100% 94% / .9), transparent 70%);
+  --panel: hsl(0 0% 100% / .88);
+  --glass: hsl(var(--h2) 100% 98% / .7);
+  --ink: hsl(14 32% 22%); --sub: hsl(14 16% 50%); --line: hsl(var(--h) 55% 91%);
+  --accent: hsl(var(--h) 86% 62%); --accent2: hsl(calc(var(--h2) + 4) 96% 60%);
+  --mine1: hsl(var(--h) 100% 78%); --mine2: hsl(calc(var(--h) + 10) 92% 65%);
+  --theirs: hsl(0 0% 100% / .96);
+  --soft: hsl(var(--h) 100% 94%);
+  --field: hsl(0 0% 100% / .92);
+  --shadow: hsl(var(--h) 60% 45% / .28);
+  --pat: .55;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #221A1C; --panel: #2E2427; --ink: #F6E9E4; --sub: #A8928F; --line: #3D3034;
-    --mine: #E8718A; --mine-ink: #FFFFFF; --theirs: #3A2E32; --accent: #FF8FA3; --soft: #47323A;
+    --bg: hsl(var(--h2) 24% 8%);
+    --bg-art:
+      radial-gradient(70% 45% at 0% 0%, hsl(var(--h) 45% 20% / .9), transparent 70%),
+      radial-gradient(60% 45% at 100% 18%, hsl(var(--h2) 45% 17% / .9), transparent 70%),
+      radial-gradient(80% 55% at 40% 105%, hsl(var(--h) 40% 15% / .9), transparent 70%);
+    --panel: hsl(var(--h2) 18% 14% / .92);
+    --glass: hsl(var(--h2) 22% 10% / .7);
+    --ink: hsl(15 40% 93%); --sub: hsl(15 14% 66%); --line: hsl(var(--h) 20% 22%);
+    --accent: hsl(var(--h) 100% 76%);
+    --mine1: hsl(var(--h) 72% 58%); --mine2: hsl(calc(var(--h) + 10) 70% 46%);
+    --theirs: hsl(var(--h2) 14% 21% / .96);
+    --soft: hsl(var(--h) 28% 22%);
+    --field: hsl(var(--h2) 14% 18% / .95);
+    --shadow: hsl(0 0% 0% / .5);
+    --pat: .35;
   }
 }
+/* 節目の日のテーマ（html の data-day に入る） */
+html[data-day="days"]      { --h: 24;  --h2: 46; }   /* 100日ごと … ゴールド */
+html[data-day="month"]     { --h: 318; --h2: 345; }  /* ◯ヶ月 … ピンクパープル */
+html[data-day="year"]      { --h: 338; --h2: 44; }   /* 周年 … ローズゴールド */
+html[data-day="birthday"]  { --h: 42;  --h2: 330; }  /* 誕生日 … イエロー＆ピンク */
+html[data-day="xmas"]      { --h: 4;   --h2: 142; }  /* クリスマス … 赤と緑 */
+html[data-day="newyear"]   { --h: 8;   --h2: 46; }   /* お正月 … 朱と金 */
+html[data-day="valentine"] { --h: 348; --h2: 18; }   /* バレンタイン … ショコラピンク */
+html[data-day="whiteday"]  { --h: 204; --h2: 188; }  /* ホワイトデー … 水色 */
+html[data-day="tanabata"]  { --h: 246; --h2: 282; }  /* 七夕 … 星空の紫 */
+html[data-day="halloween"] { --h: 28;  --h2: 276; }  /* ハロウィン … オレンジと紫 */
+html[data-day="oomisoka"]  { --h: 232; --h2: 44; }   /* 大晦日 … 夜の藍と金 */
+
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
 body {
-  background: var(--bg); color: var(--ink);
-  font-family: "Hiragino Maru Gothic ProN", "Zen Maru Gothic", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
-  font-size: 16px; line-height: 1.5; overscroll-behavior: none;
+  background: var(--bg-art), var(--bg); background-attachment: fixed; color: var(--ink);
+  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+  font-size: 16px; line-height: 1.55; overscroll-behavior: none; transition: background .6s;
 }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
 [hidden] { display: none !important; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; }
 
-/* 入室まえの画面 */
-#gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
-.card { width: min(360px, 100%); text-align: center; }
-.card img { width: 112px; height: 112px; border-radius: 32px; }
-.card h1 { font-size: 26px; margin: 16px 0 4px; letter-spacing: .04em; }
-.card p { color: var(--sub); margin: 0 0 24px; }
+/* ============ ふわふわ舞う飾り（ふだんは薄く、節目の日はにぎやかに） ============ */
+.fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; container-type: size; z-index: 0; }
+.fx span { position: absolute; left: var(--x); top: -40px; font-size: var(--s); opacity: var(--o, .85); will-change: transform;
+  animation: fall var(--t) linear var(--d) infinite; }
+.fx.up span { top: auto; bottom: -40px; animation-name: rise; }
+.fx.once span { animation-iteration-count: 1; animation-fill-mode: both; }
+@keyframes fall {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--sw), 50vh, 0) rotate(200deg); }
+  to { transform: translate3d(0, 105vh, 0) rotate(400deg); transform: translate3d(0, calc(100cqh + 80px), 0) rotate(400deg); }
+}
+@keyframes rise {
+  from { transform: translate3d(0, 0, 0) rotate(-10deg) scale(.8); }
+  50% { transform: translate3d(var(--sw), -50vh, 0) rotate(10deg) scale(1); }
+  to { transform: translate3d(0, -105vh, 0) rotate(-10deg) scale(1.05); transform: translate3d(0, calc(-100cqh - 80px), 0) rotate(-10deg) scale(1.05); opacity: 0; }
+}
+
+/* ============ 入室まえの画面 ============ */
+#gate { position: relative; min-height: 100dvh; display: grid; place-items: center; padding: 24px; overflow: hidden; }
+.card {
+  position: relative; z-index: 1; width: min(380px, 100%); text-align: center; padding: 30px 24px 22px; border-radius: 36px;
+  background: var(--panel); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 20px 50px -20px var(--shadow), 0 0 0 1px var(--line);
+  animation: rise-in .6s cubic-bezier(.2, 1.1, .3, 1) both;
+}
+.card .logo { position: relative; width: 120px; height: 120px; margin: -64px auto 0; }
+.card .logo img { width: 120px; height: 120px; border-radius: 36px; box-shadow: 0 0 0 4px #fff, 0 14px 30px var(--shadow); animation: bob 4s ease-in-out infinite; }
+.card .logo::after { content: "💕"; position: absolute; right: -8px; top: -6px; font-size: 28px; animation: bob 2.6s ease-in-out infinite reverse; }
+.card h1 {
+  font-size: 28px; font-weight: 900; margin: 18px 0 4px; letter-spacing: .06em;
+  background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.card p { color: var(--sub); margin: 0 0 22px; font-weight: 500; }
 .card input {
   width: 100%; font: inherit; font-size: 17px; text-align: center; color: var(--ink);
-  padding: 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--panel); outline: none;
+  padding: 14px; border-radius: 18px; border: 2px solid var(--line); background: var(--field); outline: none; transition: border-color .2s, box-shadow .2s;
 }
-.card input:focus { border-color: var(--mine); }
+.card input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px hsl(var(--h) 100% 70% / .22); }
+.card input + input { margin-top: 10px; }
 .primary {
-  width: 100%; margin-top: 12px; padding: 14px; border-radius: 16px;
-  background: var(--accent); color: #fff; font-weight: 700; font-size: 17px;
+  width: 100%; margin-top: 14px; padding: 15px; border-radius: 20px; color: #fff; font-weight: 900; font-size: 17px; letter-spacing: .04em;
+  background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 10px 22px -8px var(--shadow); transition: transform .15s, filter .2s;
 }
+.primary:active { transform: scale(.97); }
 .primary:disabled { opacity: .5; }
-.card input + input { margin-top: 8px; }
-.link { margin-top: 16px; color: var(--sub); text-decoration: underline; font-size: 14px; padding: 8px; }
-.error { color: var(--accent); min-height: 1.5em; margin-top: 12px; font-size: 14px; }
+.link { margin-top: 14px; color: var(--sub); text-decoration: underline; font-size: 14px; padding: 8px; }
+.error { color: var(--accent); min-height: 1.5em; margin-top: 12px; font-size: 14px; font-weight: 700; }
+@keyframes bob { 50% { transform: translateY(-6px) rotate(2deg); } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(24px) scale(.96); } }
 
-/* チャット */
+/* ============ チャット ============ */
 #app { position: fixed; top: 0; left: 0; right: 0; height: var(--vvh, 100dvh); transform: translateY(var(--vvt, 0px));
   display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; }
 header {
-  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px;
   padding-top: calc(10px + env(safe-area-inset-top));
-  border-bottom: 1px solid var(--line); background: var(--bg);
+  background: var(--glass); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  border-bottom: 1px solid var(--line); box-shadow: 0 8px 24px -18px var(--shadow);
 }
-header img { width: 40px; height: 40px; border-radius: 14px; }
+header .avatar { width: 46px; height: 46px; border-radius: 16px; box-shadow: 0 0 0 2.5px #fff, 0 6px 14px var(--shadow); animation: bob 5s ease-in-out infinite; flex-shrink: 0; }
 header .who { flex: 1; min-width: 0; }
-header .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-header .days { font-size: 12px; color: var(--sub); }
-.icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; }
-.icon-btn:active { background: var(--soft); }
-#banner, .banner { background: var(--soft); padding: 12px 16px; font-size: 14px; display: flex; gap: 12px; align-items: center; }
+header .name { font-weight: 900; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
+header .days { font-size: 12px; color: var(--sub); font-weight: 500; }
+header .days.hot {
+  display: inline-block; margin-top: 1px; padding: 1px 11px; border-radius: 999px; color: #fff; font-weight: 900; font-size: 12.5px;
+  background: linear-gradient(100deg, var(--accent), var(--accent2), var(--accent)); background-size: 200% 100%; animation: shimmer 3s linear infinite;
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+.ibtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--sub); flex-shrink: 0; transition: background .15s, color .15s, transform .15s; }
+.ibtn:active { background: var(--soft); color: var(--accent); transform: scale(.92); }
+.ibtn.on { color: var(--accent); background: var(--soft); }
+#banner, .banner { position: relative; z-index: 2; background: var(--soft); padding: 11px 16px; font-size: 14px; display: flex; gap: 12px; align-items: center; font-weight: 500; }
 #banner span, .banner span { flex: 1; }
+#banner button, .banner button { background: linear-gradient(135deg, var(--mine1), var(--mine2)); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 900; white-space: nowrap; }
 .banner .x { background: none !important; color: var(--sub) !important; padding: 8px !important; }
-#banner button, .banner button { background: var(--accent); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 700; white-space: nowrap; }
 
 #logwrap { position: relative; flex: 1; min-height: 0; display: flex; }
-#log { flex: 1; min-width: 0; overflow-y: auto; padding: 12px 12px 8px; display: flex; flex-direction: column; gap: 4px;
-  overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
-#down { position: absolute; right: 14px; bottom: 12px; width: 46px; height: 46px; border-radius: 50%; background: var(--panel);
-  color: var(--accent); font-size: 22px; font-weight: 800; box-shadow: 0 2px 12px rgba(0,0,0,.28); }
-#unread { position: absolute; top: -6px; right: -4px; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px;
-  background: var(--accent); color: #fff; font-size: 12px; line-height: 20px; }
-.day { align-self: center; font-size: 12px; color: var(--sub); background: var(--soft); border-radius: 999px; padding: 2px 12px; margin: 10px 0 6px; }
-.row { display: flex; align-items: flex-end; gap: 6px; max-width: 100%; }
+#logwrap::before {   /* ごく薄いハートと肉球の模様 */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--pat);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cg fill='%23f0607c' fill-opacity='.07'%3E%3Cpath d='M26 40c-9-6-14-12-14-19 0-6 4-10 9-10 3 0 5 1 5 4 0-3 2-4 5-4 5 0 9 4 9 10 0 7-5 13-14 19z' transform='translate(4 2) scale(.9)'/%3E%3Ccircle cx='96' cy='88' r='7'/%3E%3Ccircle cx='82' cy='76' r='3.6'/%3E%3Ccircle cx='96' cy='71' r='3.6'/%3E%3Ccircle cx='110' cy='76' r='3.6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 132px;
+}
+#log { position: relative; z-index: 1; flex: 1; min-width: 0; overflow-y: auto; padding: 14px 12px 10px; display: flex; flex-direction: column; gap: 3px;
+  overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; }
+#log::-webkit-scrollbar { display: none; }
+#down { position: absolute; z-index: 2; right: 14px; bottom: 12px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 8px 20px -6px var(--shadow); animation: pop-in .3s cubic-bezier(.2, 1.6, .4, 1); }
+#unread { position: absolute; top: -7px; right: -5px; min-width: 21px; height: 21px; border-radius: 11px; padding: 0 6px;
+  background: #fff; color: var(--accent); font-size: 12px; font-weight: 900; line-height: 21px; box-shadow: 0 2px 8px var(--shadow); }
+@keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
+
+.day { align-self: center; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--line); border-radius: 999px; padding: 3px 14px; margin: 14px 0 8px; }
+.row { display: flex; align-items: flex-end; gap: 7px; max-width: 100%; margin-top: 7px; }
+.row.cont { margin-top: 0; }
 .row.mine { flex-direction: row-reverse; }
 .bubble {
-  max-width: min(76%, 480px); padding: 9px 14px; border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere;
-  background: var(--theirs); border-bottom-left-radius: 6px; box-shadow: 0 1px 0 var(--line);
+  max-width: min(78%, 480px); padding: 9px 15px; border-radius: 22px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500;
+  background: var(--theirs); box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 18px -10px var(--shadow);
 }
-.mine .bubble { background: var(--mine); color: var(--mine-ink); border-radius: 20px; border-bottom-right-radius: 6px; box-shadow: none; }
-#stickers { max-height: 40vh; overflow-y: auto; }
-#stickers button.pic { padding: 4px; }
-#stickers button.pic img { display: block; width: 100%; height: 64px; object-fit: contain; }
-.stk { display: block; width: min(42vw, 170px); height: auto; }
+.mine .bubble { background: linear-gradient(135deg, var(--mine1), var(--mine2)); color: #fff; box-shadow: 0 8px 18px -8px var(--shadow); }
+/* 連続した吹き出しは角をつなげ、いちばん下だけしっぽをつける */
+.row:not(.mine):not(.tail) .bubble { border-bottom-left-radius: 8px; }
+.row:not(.mine).tail .bubble { border-bottom-left-radius: 6px; }
+.row:not(.mine).cont .bubble { border-top-left-radius: 8px; }
+.row.mine:not(.tail) .bubble { border-bottom-right-radius: 8px; }
+.row.mine.tail .bubble { border-bottom-right-radius: 6px; }
+.row.mine.cont .bubble { border-top-right-radius: 8px; }
+.meta { font-size: 11px; font-weight: 500; color: var(--sub); line-height: 1.3; text-align: right; flex-shrink: 0; padding-bottom: 2px; }
+.row:not(.mine) .meta { text-align: left; }
+.row:not(.tail) .meta { display: none; }
+.pending { opacity: .6; }
+.stk { display: block; width: min(42vw, 170px); height: auto; filter: drop-shadow(0 6px 10px var(--shadow)); }
 .sticker {
-  text-align: center; padding: 10px 16px 8px; border-radius: 28px; background: var(--soft);
-  border: 3px solid #fff; box-shadow: 0 2px 8px rgba(240, 96, 124, .25); transform: rotate(-2deg);
+  text-align: center; padding: 10px 18px 8px; border-radius: 30px; background: var(--soft);
+  border: 3px solid #fff; box-shadow: 0 10px 22px -10px var(--shadow); transform: rotate(-2deg);
 }
 .mine .sticker { transform: rotate(2deg); }
 .sticker .emo { font-size: 46px; line-height: 1.15; }
-.sticker .cap { font-weight: 800; color: var(--accent); font-size: 15px; }
-.meta { font-size: 11px; color: var(--sub); line-height: 1.3; text-align: right; flex-shrink: 0; }
-.row:not(.mine) .meta { text-align: left; }
-.pending { opacity: .55; }
-.photo { display: block; width: min(72vw, 320px); height: auto; border-radius: 18px; background: var(--soft); cursor: zoom-in; }
-.photo-box { border-radius: 18px; overflow: hidden; line-height: 0; }
-#viewer { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.92); display: grid; place-items: center; }
+.sticker .cap { font-weight: 900; color: var(--accent); font-size: 15px; }
+.photo { display: block; width: min(72vw, 320px); height: auto; border-radius: 20px; background: var(--soft); cursor: zoom-in; }
+.photo-box { border-radius: 20px; overflow: hidden; line-height: 0; box-shadow: 0 0 0 3px #fff, 0 12px 24px -10px var(--shadow); }
+.row.pop { animation: pop .42s cubic-bezier(.2, 1.4, .4, 1) both; transform-origin: bottom left; }
+.row.pop.mine { transform-origin: bottom right; }
+.row.pop .stk { animation: stk-pop .7s cubic-bezier(.2, 1.7, .4, 1) both; }
+@keyframes pop { from { opacity: 0; transform: scale(.88); } }
+@keyframes stk-pop { from { opacity: 0; transform: scale(.3) rotate(-14deg); } 60% { transform: scale(1.08) rotate(3deg); } }
+#empty { margin: auto; text-align: center; color: var(--sub); font-weight: 700; }
+#empty img { display: block; width: 150px; margin: 0 auto 8px; filter: drop-shadow(0 8px 14px var(--shadow)); animation: bob 4s ease-in-out infinite; }
+#viewer { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .92); display: grid; place-items: center; animation: fade .2s; }
 #viewer img { max-width: 100vw; max-height: 100dvh; object-fit: contain; }
-#viewer a { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 16px; color: #fff; font-size: 14px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.2); text-decoration: none; }
-#empty { margin: auto; text-align: center; color: var(--sub); }
+#viewer a { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 16px; color: #fff; font-size: 14px; padding: 8px 14px; border-radius: 999px; background: rgba(255, 255, 255, .2); text-decoration: none; }
+@keyframes fade { from { opacity: 0; } }
 
-/* 入力まわり */
-#stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); }
-#stickers button { border-radius: 16px; padding: 6px 2px; background: var(--bg); }
-#stickers button:active { background: var(--soft); }
+/* ============ 入力まわり ============ */
+#status { position: relative; z-index: 2; font-size: 12px; font-weight: 700; color: var(--sub); text-align: center; padding: 3px; background: var(--glass); }
+#status::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite; }
+@keyframes pulse { 50% { transform: scale(.5); opacity: .4; } }
+#stickers { position: relative; z-index: 2; display: flex; flex-direction: column; max-height: 42vh; background: var(--panel);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--line); border-radius: 26px 26px 0 0;
+  box-shadow: 0 -14px 30px -20px var(--shadow); animation: sheet .26s cubic-bezier(.2, 1.1, .3, 1); }
+@keyframes sheet { from { opacity: 0; transform: translateY(18px); } }
+#stickers .tabs { display: flex; gap: 8px; padding: 10px 12px 4px; }
+#stickers .tab { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 900; color: var(--sub); background: var(--soft); transition: all .15s; }
+#stickers .tab.on { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#stickers .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 12px 12px; overflow-y: auto; }
+#stickers .grid button { border-radius: 18px; padding: 6px 2px; background: var(--soft); transition: transform .15s; }
+#stickers .grid button:active { transform: scale(.92); }
+#stickers .grid button.pic { padding: 4px; background: hsl(0 0% 100% / .55); }
+#stickers .grid button.pic img { display: block; width: 100%; height: 66px; object-fit: contain; }
 #stickers .emo { font-size: 28px; line-height: 1.2; }
-#stickers .cap { font-size: 11px; color: var(--sub); }
+#stickers .cap { font-size: 11px; font-weight: 700; color: var(--sub); }
 #composer {
-  display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px;
+  position: relative; z-index: 3; display: flex; align-items: flex-end; gap: 4px; padding: 8px 10px;
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line); background: var(--panel);
+  background: var(--glass); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); border-top: 1px solid var(--line);
 }
-#text {
-  flex: 1; min-width: 0; resize: none; font: inherit; color: var(--ink); background: var(--bg);
-  border: 0; outline: none; border-radius: 22px; padding: 10px 16px; max-height: 132px;
+.field {
+  flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 4px; padding: 3px 4px 3px 4px; border-radius: 25px; background: var(--field);
+  border: 2px solid var(--line); transition: border-color .2s, box-shadow .2s;
 }
-#hamu { height: 44px; padding: 0 12px; border-radius: 22px; font-weight: 800; font-size: 14px; color: var(--sub); border: 2px solid var(--line); }
-#hamu[aria-pressed="true"] { color: #fff; background: var(--accent); border-color: var(--accent); }
-#send { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 20px; flex-shrink: 0; }
-#send:disabled { opacity: .4; }
-#status { font-size: 12px; color: var(--sub); text-align: center; padding: 2px; }
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px hsl(var(--h) 100% 70% / .2); }
+#text { flex: 1; min-width: 0; resize: none; font: inherit; font-weight: 500; color: var(--ink); background: transparent; border: 0; outline: none; padding: 8px 8px 8px 12px; max-height: 132px; line-height: 1.5; }
+#text::placeholder { color: var(--sub); opacity: .7; }
+#hamu { height: 34px; padding: 0 12px; margin: 0 0 1px; border-radius: 17px; font-weight: 900; font-size: 13px; color: var(--sub); background: var(--soft); transition: all .2s; flex-shrink: 0; }
+#hamu[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 4px 10px -3px var(--shadow); }
+#send {
+  width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 8px 18px -6px var(--shadow); transition: transform .15s, opacity .2s, filter .2s;
+}
+#send svg { stroke-width: 2.6; }
+#send:not(:disabled):active { transform: scale(.88); }
+#send:disabled { opacity: .35; filter: grayscale(.6); box-shadow: none; }
 
-/* メニュー */
-dialog { border: 0; border-radius: 24px; padding: 20px; width: min(340px, calc(100% - 32px)); background: var(--panel); color: var(--ink); }
-dialog::backdrop { background: rgba(40, 20, 24, .45); }
-dialog h2 { font-size: 18px; margin: 0 0 12px; }
-dialog .item { display: block; width: 100%; text-align: left; padding: 13px 14px; border-radius: 14px; background: var(--bg); margin-top: 8px; }
-dialog .item small { display: block; color: var(--sub); font-size: 12px; }
-dialog label { display: block; margin-top: 14px; font-size: 14px; color: var(--sub); }
-dialog input[type=date] { width: 100%; font: inherit; color: var(--ink); padding: 10px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); margin-top: 4px; }
-dialog .close { margin-top: 16px; width: 100%; padding: 12px; border-radius: 14px; background: var(--soft); font-weight: 700; }
+/* ============ メニュー・お祝い ============ */
+dialog { border: 0; border-radius: 30px; padding: 22px; width: min(360px, calc(100% - 28px)); background: var(--panel); color: var(--ink);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 30px 70px -20px var(--shadow), 0 0 0 1px var(--line); max-height: 88dvh; }
+dialog[open] { animation: sheet .28s cubic-bezier(.2, 1.1, .3, 1); }
+dialog::backdrop { background: rgba(40, 20, 24, .4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+dialog h2 { font-size: 20px; font-weight: 900; margin: 0 0 8px; }
+dialog .item { display: block; width: 100%; text-align: left; padding: 13px 16px; border-radius: 18px; background: var(--soft); margin-top: 8px; font-weight: 700; transition: transform .15s; }
+dialog .item:active { transform: scale(.98); }
+dialog .item small { display: block; color: var(--sub); font-size: 12px; font-weight: 500; }
+dialog label { display: block; margin-top: 14px; font-size: 14px; font-weight: 700; color: var(--sub); }
+dialog input[type=date], dialog select { width: 100%; font: inherit; font-weight: 500; color: var(--ink); padding: 11px 12px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); margin-top: 5px; }
+dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18px; background: var(--soft); font-weight: 900; }
 #toast {
-  position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
-  padding: 8px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90%;
+  position: fixed; z-index: 50; left: 50%; bottom: 100px; transform: translateX(-50%) translateY(8px); background: hsl(14 32% 16% / .92); color: #fff; backdrop-filter: blur(10px);
+  padding: 9px 18px; border-radius: 999px; font-size: 14px; font-weight: 700; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: 90%; text-align: center;
 }
-#toast.show { opacity: .95; }
+#toast.show { opacity: 1; transform: translateX(-50%); }
+#splash { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 24px; background: rgba(30, 10, 20, .5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fade .3s; }
+#splash .fx { position: absolute; }
+.sp-card { position: relative; z-index: 1; width: min(340px, 100%); text-align: center; padding: 28px 24px 22px; border-radius: 36px; background: var(--panel); box-shadow: 0 30px 80px -20px var(--shadow), 0 0 0 1px var(--line); animation: rise-in .6s cubic-bezier(.2, 1.3, .3, 1) both; }
+.sp-card .hero { display: block; width: 190px; margin: -6px auto 0; filter: drop-shadow(0 10px 16px var(--shadow)); animation: bob 3.5s ease-in-out infinite; }
+.sp-card .big { font-size: 78px; line-height: 1.1; animation: bob 3s ease-in-out infinite; }
+.sp-card h2 { font-size: 27px; font-weight: 900; margin: 8px 0 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sp-card p { margin: 0 0 8px; color: var(--sub); font-weight: 700; }
+#burst { position: fixed; inset: 0; z-index: 20; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx span { animation: none; opacity: .15; }
+  .row.pop, .row.pop .stk, .card, .sp-card, header .avatar, .card .logo img, #empty img { animation: none; }
+}
 </style>
 </head>
 <body>
 
 <main id="gate" hidden>
+  <div class="fx" id="gate-fx"></div>
   <div class="card">
-    <img src="/icon.svg" alt="">
+    <div class="logo"><img src="/icon.svg" alt=""></div>
     <h1>ハムハムトーク</h1>
     <p id="gate-lead">ふたりだけのおへやはむ</p>
     <form id="auth" hidden>
@@ -164,28 +304,35 @@ dialog .close { margin-top: 16px; width: 100%; padding: 12px; border-radius: 14p
 
 <div id="app" hidden>
   <header>
-    <img src="/icon.svg" alt="">
+    <img class="avatar" src="/icon.svg" alt="">
     <div class="who">
       <div class="name" id="partner">ハムハムトーク</div>
       <div class="days" id="days"></div>
     </div>
-    <button class="icon-btn" id="menu-btn" aria-label="メニュー">☰</button>
+    <button class="ibtn" id="menu-btn" aria-label="メニュー"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </header>
   <div id="banner" hidden><span>まだひとりはむ。招待リンクを送って、あの人を呼ぶはむ🐹</span><button id="invite-btn">リンクをコピー</button></div>
   <div id="notify-banner" class="banner" hidden><span id="notify-text"></span><button id="notify-on">オンにする</button><button id="notify-x" class="x" aria-label="とじる">✕</button></div>
   <div id="logwrap">
+    <div class="fx" id="fx"></div>
     <div id="log" aria-live="polite"></div>
-    <button id="down" type="button" hidden aria-label="いちばん下へ">↓<span id="unread" hidden></span></button>
+    <button id="down" type="button" hidden aria-label="いちばん下へ"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/></svg><span id="unread" hidden></span></button>
   </div>
   <div id="status" hidden>つなぎなおしてるはむ…</div>
-  <div id="stickers" hidden></div>
+  <div id="stickers" hidden>
+    <div class="tabs"><button type="button" class="tab on" data-tab="img">🐹 イラスト</button><button type="button" class="tab" data-tab="emo">💬 ことば</button></div>
+    <div class="grid" id="grid-img"></div>
+    <div class="grid" id="grid-emo" hidden></div>
+  </div>
   <form id="composer">
-    <button type="button" class="icon-btn" id="photo-btn" aria-label="写真">📷</button>
+    <button type="button" class="ibtn" id="photo-btn" aria-label="写真"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
     <input type="file" id="photo" accept="image/*" hidden>
-    <button type="button" class="icon-btn" id="sticker-btn" aria-label="スタンプ">🐹</button>
-    <textarea id="text" rows="1" placeholder="メッセージ" enterkeyhint="send"></textarea>
-    <button type="button" id="hamu" aria-pressed="false" title="文末に自動で「はむ」をつける">はむ</button>
-    <button id="send" aria-label="送信" disabled>➤</button>
+    <button type="button" class="ibtn" id="sticker-btn" aria-label="スタンプ"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.3 14c.9 1.6 2.1 2.4 3.7 2.4s2.8-.8 3.7-2.4"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
+    <div class="field">
+      <textarea id="text" rows="1" placeholder="メッセージ" enterkeyhint="send"></textarea>
+      <button type="button" id="hamu" aria-pressed="false" title="文末に自動で「はむ」をつける">はむ</button>
+    </div>
+    <button id="send" aria-label="送信" disabled><svg class="i" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/></svg></button>
   </form>
 </div>
 
@@ -195,13 +342,24 @@ dialog .close { margin-top: 16px; width: 100%; padding: 12px; border-radius: 14p
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
   <button class="item" id="logout-btn">🚪 ログアウト<small>べつの端末では、なまえとパスワードでログインできるはむ</small></button>
   <label>💕 付き合った日<input type="date" id="anniv"></label>
+  <div id="bdays"></div>
+  <label>🎨 節目の日のテーマをのぞく<select id="preview-day"><option value="">ふつうの日</option></select></label>
   <button class="close" id="menu-close">とじる</button>
 </dialog>
+<div id="splash" hidden>
+  <div class="fx once down" id="splash-fx"></div>
+  <div class="sp-card">
+    <img class="hero" id="sp-img" alt="" hidden><div class="big" id="sp-emoji" hidden></div>
+    <h2 id="sp-title"></h2><p id="sp-sub"></p>
+    <button class="primary" id="sp-close">ありがとうはむ💕</button>
+  </div>
+</div>
+<div id="burst" class="fx once up" hidden></div>
 <div id="viewer" hidden><a id="viewer-close" href="#">✕ とじる</a><img alt=""></div>
 <div id="toast"></div>
 
 <script type="module">
-import { toHamu, daysTogether } from "/hamu.js";
+import { toHamu, daysTogether, specialDay, SAMPLE_DAYS } from "/hamu.js";
 
 const $ = (id) => document.getElementById(id);
 const IMG_STICKERS = ["daisuki", "bunny", "surprised", "bunnyback", "bee", "hug", "sleep", "sushi", "sandwich", "onigiri", "doctor", "bus"];
@@ -229,9 +387,11 @@ if (location.hash || location.search) history.replaceState(null, "", location.pa
 
 let token = store.get("token");
 let state = null, ws = null, meId = null, partnerRead = 0, retry = 0, anniversary = null;
+let roomMembers = [], birthdays = {};
 const messages = new Map();   // id -> message
 const pending = new Map();    // cid -> 送信中のメッセージ
 let hamuMode = store.get("hamu") === "1";
+const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
 
 function toast(text) {
   $("toast").textContent = text;
@@ -246,6 +406,98 @@ async function copy(text, done) {
 const api = (path, opts = {}) =>
   fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
     .then(async (r) => ({ ok: r.ok, ...(await r.json()) }));
+
+// ---- 舞う飾り・節目の日 ----
+const FX = {
+  ambient:   { ico: ["💗", "✨", "🌸", "💕"], n: 7, dir: "up", op: .3 },
+  days:      { ico: ["🎉", "✨", "💖", "🎊", "⭐", "🌟"], n: 28, dir: "down" },
+  month:     { ico: ["💗", "🌸", "✨", "💕"], n: 22, dir: "up" },
+  year:      { ico: ["💍", "🌹", "✨", "💕", "🥂"], n: 24, dir: "up" },
+  birthday:  { ico: ["🎂", "🎈", "🎉", "✨", "🎁"], n: 26, dir: "up" },
+  xmas:      { ico: ["❄️", "🎄", "⭐", "🎁", "❄️"], n: 30, dir: "down" },
+  newyear:   { ico: ["🎍", "✨", "🌸", "🎊"], n: 24, dir: "down" },
+  valentine: { ico: ["🍫", "💝", "💌", "💗"], n: 24, dir: "up" },
+  whiteday:  { ico: ["🍬", "🤍", "💙", "✨"], n: 22, dir: "up" },
+  tanabata:  { ico: ["🎋", "⭐", "🌟", "✨"], n: 24, dir: "down" },
+  halloween: { ico: ["🎃", "👻", "🦇", "🍬"], n: 24, dir: "down" },
+  oomisoka:  { ico: ["🔔", "✨", "🌙", "⭐"], n: 22, dir: "down" },
+};
+function spawn(container, cfg, n, once = false) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span");
+    s.textContent = cfg.ico[i % cfg.ico.length];
+    const st = s.style;
+    st.setProperty("--x", `${Math.random() * 94}%`);
+    st.setProperty("--s", `${14 + Math.random() * 18}px`);
+    st.setProperty("--t", `${(once ? 2.6 : 9) + Math.random() * (once ? 2.2 : 9)}s`);
+    st.setProperty("--d", `${once ? Math.random() * 0.9 : -Math.random() * 16}s`);
+    st.setProperty("--sw", `${(Math.random() - 0.5) * 90}px`);
+    st.setProperty("--o", cfg.op ?? 0.85);
+    frag.append(s);
+  }
+  container.append(frag);
+}
+function buildFx(container, id) {
+  const cfg = FX[id] ?? FX.ambient;
+  container.className = `fx ${cfg.dir}`;
+  container.replaceChildren();
+  spawn(container, cfg, cfg.n);
+}
+function loveBurst() {     // 「大好き」が飛びかったら、ハートがふわっと舞い上がる
+  const b = $("burst");
+  b.hidden = false; b.replaceChildren();
+  spawn(b, { ico: ["💗", "💕", "💖", "💞", "💘"] }, 20, true);
+  clearTimeout(loveBurst.t); loveBurst.t = setTimeout(() => { b.hidden = true; b.replaceChildren(); }, 5200);
+}
+const LOVE = /大好き|だいすき|愛してる|あいしてる|ちゅ|❤|💕|💗|💖/;
+const isLove = (m) => LOVE.test(m.body) || (m.kind === "sticker" && /^img:(daisuki|hug)$/.test(m.body));
+
+let previewSp = null, curFx = null;
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+function maybeSplash(sp, force = false) {
+  const key = `${todayKey()}:${sp.id}`;
+  if (!force && store.get("splash") === key) return;
+  if (!force) store.set("splash", key);
+  const cfg = FX[sp.id] ?? FX.days;
+  const hero = ["days", "month", "year"].includes(sp.id) ? "daisuki" : sp.id === "birthday" ? "sleep" : null;
+  $("sp-img").hidden = !hero; $("sp-emoji").hidden = !!hero;
+  if (hero) $("sp-img").src = stickerSrc(hero); else $("sp-emoji").textContent = sp.emoji;
+  $("sp-title").textContent = sp.title; $("sp-sub").textContent = sp.sub;
+  const fx = $("splash-fx"); fx.className = `fx once ${cfg.dir}`; fx.replaceChildren(); spawn(fx, cfg, 44, true);
+  $("splash").hidden = false; buzz([30, 40, 30]);
+}
+$("splash").addEventListener("click", (e) => { if (e.target.closest(".sp-card") && e.target.id !== "sp-close") return; $("splash").hidden = true; });
+
+/** 今日の節目に合わせて、背景の色・飾り・見出しを切りかえる */
+function applyDay() {
+  const sp = previewSp ?? specialDay(anniversary, roomMembers.map((m) => ({ name: m.name, date: birthdays[m.id] })));
+  document.documentElement.dataset.day = sp?.id ?? "";
+  const days = daysTogether(anniversary);
+  $("days").textContent = sp ? `${sp.emoji} ${sp.title}` : days ? `ふたりで ${days}日目はむ` : "";
+  $("days").classList.toggle("hot", !!sp);
+  $("anniv").value = anniversary ?? "";
+  const fxId = sp?.id ?? "ambient";
+  if (fxId !== curFx) { curFx = fxId; buildFx($("fx"), fxId); }
+  if (sp && !$("app").hidden) maybeSplash(sp, previewSp !== null);
+}
+const showDays = applyDay;
+setInterval(() => { if (state) applyDay(); }, 60000);   // 日付がかわったら自動で切りかえ
+
+function renderDates() {
+  const box = $("bdays"); box.replaceChildren();
+  for (const m of roomMembers) {
+    const l = document.createElement("label"); l.textContent = `🎂 ${m.name} のたんじょう日`;
+    const i = document.createElement("input"); i.type = "date"; i.value = birthdays[m.id] ?? "";
+    i.addEventListener("change", () => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "bday", id: m.id, date: i.value })));
+    l.append(i); box.append(l);
+  }
+}
+SAMPLE_DAYS.forEach((s, i) => { const o = document.createElement("option"); o.value = i; o.textContent = `${s.emoji} ${s.title}`; $("preview-day").append(o); });
+$("preview-day").addEventListener("change", (e) => {
+  previewSp = e.target.value === "" ? null : SAMPLE_DAYS[+e.target.value];
+  $("menu").close(); applyDay();
+});
 
 // ---- 入室 ----
 let mode = "login"; // login: ログイン / join: はじめての登録 / setpass: 旧メンバーのパスワード設定
@@ -269,7 +521,7 @@ function setMode(next) {
 async function boot() {
   state = await api("/api/state");
   if (state.me && !state.me.needsPassword) return startChat();
-  $("gate").hidden = false;
+  $("gate").hidden = false; buildFx($("gate-fx"), "ambient");
   if (state.me) setMode("setpass");
   else if (state.members === 0 || (state.members === 1 && inviteCode)) setMode("join");
   else setMode("login");
@@ -298,16 +550,22 @@ function startChat() {
     b.type = "button"; b.className = "pic"; b.setAttribute("aria-label", "スタンプ");
     const im = document.createElement("img"); im.src = stickerSrc(name); im.alt = ""; im.loading = "lazy";
     b.append(im);
-    b.addEventListener("click", () => { send("sticker", `img:${name}`); $("stickers").hidden = true; });
-    $("stickers").append(b);
+    b.addEventListener("click", () => { send("sticker", `img:${name}`); $("stickers").hidden = true; $("sticker-btn").classList.remove("on"); });
+    $("grid-img").append(b);
   }
   for (const [emo, cap] of STICKERS) {
     const b = document.createElement("button");
     b.type = "button";
     b.innerHTML = `<div class="emo"></div><div class="cap"></div>`;
     b.children[0].textContent = emo; b.children[1].textContent = cap;
-    b.addEventListener("click", () => { send("sticker", `${emo}|${cap}`); $("stickers").hidden = true; });
-    $("stickers").append(b);
+    b.addEventListener("click", () => { send("sticker", `${emo}|${cap}`); $("stickers").hidden = true; $("sticker-btn").classList.remove("on"); });
+    $("grid-emo").append(b);
+  }
+  for (const t of document.querySelectorAll("#stickers .tab")) {
+    t.addEventListener("click", () => {
+      for (const o of document.querySelectorAll("#stickers .tab")) o.classList.toggle("on", o === t);
+      $("grid-img").hidden = t.dataset.tab !== "img"; $("grid-emo").hidden = t.dataset.tab !== "emo";
+    });
   }
   connect();
   if ("serviceWorker" in navigator) {
@@ -321,11 +579,6 @@ function startChat() {
 function setPartner(name) {
   $("partner").textContent = name ? `${name} 💕` : "ハムハムトーク";
   $("banner").hidden = !!name;
-}
-function showDays() {
-  const d = daysTogether(anniversary);
-  $("days").textContent = d ? `ふたりで ${d}日目はむ` : "";
-  $("anniv").value = anniversary ?? "";
 }
 
 function connect() {
@@ -345,24 +598,30 @@ setInterval(() => { if (ws?.readyState === 1 && document.visibilityState === "vi
 function handle(d) {
   if (d.t === "init") {
     meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary;
+    roomMembers = d.members ?? []; birthdays = d.birthdays ?? {};
     const first = !handle.started; handle.started = true;
     messages.clear();
     for (const m of d.messages) messages.set(m.id, m);
     // つなぎなおしたときに、読んでいる位置が飛ばないようにする（最初の 1 回だけ下まで）
-    setPartner(d.partner); showDays(); render(first || nearBottom()); markRead();
+    setPartner(d.partner); renderDates(); applyDay(); render(first || nearBottom()); markRead();
   } else if (d.t === "msg") {
     messages.set(d.m.id, d.m);
     if (d.cid) { adopt(d.cid, d.m.id); pending.delete(d.cid); }
     const mine = d.m.sender === meId, stick = mine || nearBottom();
     if (!mine && !stick) unread++;
     render(stick); markRead();
-    if (!mine) { try { navigator.vibrate?.(80); } catch {} } // 開いているときも軽くブルッ（Android）
+    if (!mine) buzz(80); // 開いているときも軽くブルッ（Android）
+    if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
     if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); render(false); }
   } else if (d.t === "partner") {
-    setPartner(d.name); toast(`${d.name} がおへやに来たはむ🐹💕`);
+    if (d.id && !roomMembers.some((m) => m.id === d.id)) roomMembers.push({ id: d.id, name: d.name });
+    setPartner(d.name); renderDates(); toast(`${d.name} がおへやに来たはむ🐹💕`);
   } else if (d.t === "anniv") {
     anniversary = d.date || null; showDays();
+  } else if (d.t === "bday") {
+    if (d.date) birthdays[d.id] = d.date; else delete birthdays[d.id];
+    applyDay();
   }
 }
 
@@ -374,7 +633,7 @@ const STK_SIZE = { daisuki: [580, 456], bunny: [580, 542], surprised: [578, 538]
   sleep: [580, 442], sushi: [536, 582], sandwich: [580, 572], onigiri: [528, 578], doctor: [576, 458], bus: [580, 566] };
 
 const nodes = new Map(); // 表示ずみの行（キー → 要素）。作り直さず使い回して、スクロール位置を守る
-let emptyEl = null, unread = 0;
+let emptyEl = null, unread = 0, animateNew = false;
 
 function buildRow(m) {
   const row = document.createElement("div"); row.className = "row";
@@ -402,11 +661,14 @@ function buildRow(m) {
   }
   const meta = document.createElement("div"); meta.className = "meta";
   row.append(body, meta);
+  if (animateNew) { row.classList.add("pop"); row.addEventListener("animationend", (e) => { if (e.target === row) { row.classList.remove("pop"); if (pinned) log.scrollTop = log.scrollHeight; } }); }
   return row;
 }
-function updateRow(row, m) {
+function updateRow(row, m, cont, tail) {
   row.classList.toggle("mine", m.sender === meId);
   row.classList.toggle("pending", !m.id);
+  row.classList.toggle("cont", cont);
+  row.classList.toggle("tail", tail);
   const text = (m.sender === meId && m.id && m.id <= partnerRead ? "既読<br>" : "") + (m.id ? fmtTime(m.ts) : "送信中");
   const meta = row.lastChild;
   if (meta._t !== text) { meta.innerHTML = text; meta._t = text; }
@@ -416,35 +678,43 @@ function adopt(cid, id) {
   if (nodes.has("p" + cid)) { nodes.set("m" + id, nodes.get("p" + cid)); nodes.delete("p" + cid); }
 }
 
+const GROUP_MS = 5 * 60 * 1000;
 function render(stick) {
   const all = [...messages.values(), ...[...pending.entries()].map(([cid, p]) => ({ ...p.local, cid }))];
   if (!all.length) {
     nodes.clear();
-    if (!emptyEl) { emptyEl = document.createElement("div"); emptyEl.id = "empty"; emptyEl.innerHTML = "さいしょのひとことを<br>送ってみるはむ🐹💕"; }
+    if (!emptyEl) {
+      emptyEl = document.createElement("div"); emptyEl.id = "empty";
+      const im = document.createElement("img"); im.src = stickerSrc("sleep"); im.alt = "";
+      emptyEl.append(im, document.createTextNode("さいしょのひとことを"), document.createElement("br"), document.createTextNode("送ってみるはむ🐹💕"));
+    }
     log.replaceChildren(emptyEl);
     return;
   }
   if (emptyEl?.parentNode) emptyEl.remove();
   const seen = new Set();
   let cursor = log.firstChild, lastDay = "";
-  const place = (key, make, m) => {
+  const place = (key, make, m, cont, tail) => {
     let el = nodes.get(key);
     if (!el) { el = make(); nodes.set(key, el); }
-    if (m) updateRow(el, m);
+    if (m) updateRow(el, m, cont, tail);
     seen.add(key);
     if (el === cursor) cursor = cursor.nextSibling; else log.insertBefore(el, cursor);
   };
-  for (const m of all) {
+  // 同じ人の連続メッセージ（5分以内・同じ日）を 1 かたまりにする
+  const together = (a, b) => a && b && a.sender === b.sender && fmtDay(a.ts) === fmtDay(b.ts) && Math.abs(b.ts - a.ts) < GROUP_MS;
+  all.forEach((m, i) => {
     const day = fmtDay(m.ts);
     if (day !== lastDay) {
       place("d" + day, () => { const d = document.createElement("div"); d.className = "day"; d.textContent = day; return d; });
       lastDay = day;
     }
-    place(m.id ? "m" + m.id : "p" + m.cid, () => buildRow(m), m);
-  }
+    place(m.id ? "m" + m.id : "p" + m.cid, () => buildRow(m), m, together(all[i - 1], m), !together(m, all[i + 1]));
+  });
   while (cursor) { const next = cursor.nextSibling; cursor.remove(); cursor = next; }
   for (const k of nodes.keys()) if (!seen.has(k)) nodes.delete(k);
   if (stick) { log.scrollTop = log.scrollHeight; pinned = true; }
+  animateNew = true;
   updateDown();
 }
 
@@ -470,7 +740,7 @@ function fitViewport() {
 vv?.addEventListener("resize", fitViewport); vv?.addEventListener("scroll", fitViewport);
 fitViewport();
 $("down").addEventListener("click", () => log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }));
-log.addEventListener("pointerdown", () => { $("stickers").hidden = true; }, { passive: true });
+log.addEventListener("pointerdown", () => { $("stickers").hidden = true; $("sticker-btn").classList.remove("on"); }, { passive: true });
 
 function markRead() {
   if (document.visibilityState !== "visible" || ws?.readyState !== 1) return;
@@ -481,7 +751,7 @@ function markRead() {
 function sendVisibility() {
   if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "vis", v: document.visibilityState === "visible" }));
 }
-document.addEventListener("visibilitychange", () => { sendVisibility(); markRead(); });
+document.addEventListener("visibilitychange", () => { sendVisibility(); markRead(); if (state && document.visibilityState === "visible") applyDay(); });
 
 function send(kind, body) {
   const cid = crypto.randomUUID();
@@ -489,6 +759,7 @@ function send(kind, body) {
   pending.set(cid, { wire, local: { sender: meId, kind, body, ts: Date.now() } });
   if (ws?.readyState === 1) ws.send(JSON.stringify(wire));
   render(true);
+  buzz(12);
 }
 
 // ---- 入力 ----
@@ -556,9 +827,10 @@ $("viewer").addEventListener("click", (e) => { if (e.target.id !== "viewer-close
 $("sticker-btn").addEventListener("click", () => {
   const atBottom = nearBottom();
   $("stickers").hidden = !$("stickers").hidden;
+  $("sticker-btn").classList.toggle("on", !$("stickers").hidden);
   if (atBottom) requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; });
 });
-text.addEventListener("focus", () => { $("stickers").hidden = true; });
+text.addEventListener("focus", () => { $("stickers").hidden = true; $("sticker-btn").classList.remove("on"); });
 
 // ---- メニュー ----
 $("menu-btn").addEventListener("click", () => $("menu").showModal());
