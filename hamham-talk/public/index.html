@@ -606,7 +606,7 @@ function buildDance() {
     const st = im.style;
     st.setProperty("--x", `${x}%`); st.setProperty("--y", `${y}%`); st.setProperty("--w", `${w}px`);
     st.setProperty("--a", anim); st.setProperty("--t", `${t}s`); st.setProperty("--d", `${d}s`);
-    st.setProperty("--op", String(.26 * k));
+    st.setProperty("--op", String(Math.min(1, .62 * k + .08)));
     box.append(im);
   }
 }
