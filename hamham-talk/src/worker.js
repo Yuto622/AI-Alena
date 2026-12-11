@@ -14,6 +14,10 @@ const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const MAX_IMAGE = 1_500_000; // 端末側で縮小してから送るので、ふつうは 数百KB
 const IMAGE_BODY = /^([0-9a-f]{32})\|(\d{1,5})\|(\d{1,5})$/;
 
+const RING_MS = 45000;   // 着信を保持する時間（相手がアプリを開きなおしても出られる）
+const MAX_SDP = 20000;
+const STUN = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
+
 const MIN_PASSWORD = 6;
 const MAX_FAILS = 5; // これ以上まちがえると、しばらくログインできなくなる
 
@@ -168,6 +172,9 @@ export class Room extends DurableObject {
       this.ctx.acceptWebSocket(pair[1]);
       pair[1].serializeAttachment({ id: me.id, visible: true, seen: Date.now() });
       pair[1].send(JSON.stringify(this.initPayload(me.id)));
+      // 電話が鳴っている最中に開いたら、そのまま着信画面を出す
+      const ring = JSON.parse(this.get("ring") ?? "null");
+      if (ring && ring.from !== me.id && Date.now() - ring.ts < RING_MS) pair[1].send(JSON.stringify({ t: "rtc", k: "offer", sdp: ring.sdp, from: ring.from }));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
 
@@ -202,6 +209,23 @@ export class Room extends DurableObject {
     if (path === "/api/logout" && request.method === "POST") {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
       return json({ ok: true });
+    }
+
+    // 通話用の中継サーバー情報。TURN の鍵があれば Cloudflare の無料 TURN も使う（なくても STUN だけで動く）
+    if (path === "/api/ice") {
+      const iceServers = [...STUN];
+      const { TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key } = this.env ?? {};
+      if (id && key) {
+        try {
+          const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ ttl: 3600 }),
+          });
+          if (r.ok) iceServers.push(...((await r.json()).iceServers ?? []));
+        } catch {}
+      }
+      return json({ iceServers });
     }
 
     if (path === "/api/push" && request.method === "POST") {
@@ -274,6 +298,20 @@ export class Room extends DurableObject {
       const id = Number(data.id) || 0;
       this.sql.exec("UPDATE members SET read_id = MAX(read_id, ?) WHERE id = ?", id, meId);
       this.broadcast({ t: "read", by: meId, id });
+    } else if (data.t === "rtc") {
+      // 電話のやりとり（offer / answer / bye）を、相手の端末へ中継するだけ
+      const k = data.k;
+      if (!["offer", "answer", "bye"].includes(k)) return;
+      const sdp = typeof data.sdp === "string" && data.sdp.length <= MAX_SDP ? data.sdp : undefined;
+      if (k !== "bye" && !sdp) return;
+      if (k === "offer") this.set("ring", JSON.stringify({ from: meId, sdp, ts: Date.now() }));
+      else this.set("ring", "null");
+      const text = JSON.stringify({ t: "rtc", k, sdp, from: meId });
+      for (const other of this.ctx.getWebSockets()) {
+        if (other.deserializeAttachment()?.id === meId) continue;
+        try { other.send(text); } catch {}
+      }
+      if (k === "offer") this.ctx.waitUntil(this.notifyPartner(meId));
     } else if (data.t === "vis") {
       ws.serializeAttachment({ ...att, visible: !!data.v, seen: Date.now() });
     } else if (data.t === "bday") {
