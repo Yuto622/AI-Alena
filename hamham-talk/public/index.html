@@ -276,6 +276,21 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 .sp-card p { margin: 0 0 8px; color: var(--sub); font-weight: 700; }
 #burst { position: fixed; inset: 0; z-index: 20; }
 
+/* ============ アイコン ============ */
+.av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; align-self: flex-end; background: var(--soft); box-shadow: 0 0 0 2px #fff, 0 4px 10px -4px var(--shadow); }
+.av.st { object-fit: contain; padding: 3px; }
+.row.mine .av { display: none; }
+.row:not(.tail) .av { visibility: hidden; }
+#peer-av.st, #call-av.st { object-fit: contain; padding: 5px; background: var(--soft); }
+dialog .item.with-av { display: flex; align-items: center; gap: 12px; }
+dialog .item.with-av .av-lg { width: 46px; height: 46px; border-radius: 16px; object-fit: cover; background: #fff; box-shadow: 0 0 0 2px #fff; flex-shrink: 0; }
+dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
+#avatar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+#avatar-grid button { border-radius: 18px; padding: 5px; background: var(--soft); aspect-ratio: 1; transition: transform .15s; }
+#avatar-grid button:active { transform: scale(.92); }
+#avatar-grid button.cur { box-shadow: 0 0 0 3px var(--accent) inset; }
+#avatar-grid img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
 /* ============ ハムハムアルバム ============ */
 #album { position: fixed; inset: 0; z-index: 34; display: flex; flex-direction: column; max-width: 720px; margin: 0 auto;
   background: var(--bg-art), var(--bg); animation: fade .2s; }
@@ -337,6 +352,18 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 #call .cbtn.mute { background: rgba(255, 255, 255, .25); backdrop-filter: blur(8px); } #call .cbtn.mute[aria-pressed="true"] { background: #fff; color: var(--accent); }
 @keyframes shake { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 #call .cbtn { position: relative; }
+#remote-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #111; display: none; z-index: 0; }
+#local-video { position: absolute; z-index: 2; right: 14px; top: calc(14px + env(safe-area-inset-top)); width: 96px; height: 128px; object-fit: cover; border-radius: 18px;
+  background: #222; transform: scaleX(-1); box-shadow: 0 0 0 2px rgba(255, 255, 255, .85), 0 10px 24px rgba(0, 0, 0, .35); display: none; }
+#call.video #local-video { display: block; }
+#call.vlive { background: #111; }
+#call.vlive #remote-video { display: block; }
+#call .who, #call .btns { position: relative; z-index: 1; }
+#call.vlive .avatar { display: none; }
+#call.vlive .who { align-self: flex-start; text-align: left; margin: -34px 0 0; text-shadow: 0 2px 8px rgba(0, 0, 0, .6); }
+#call.vlive h2 { font-size: 20px; } #call.vlive #call-state { font-size: 14px; }
+#call.vlive .btns { background: rgba(0, 0, 0, .28); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); padding: 14px 22px 34px; border-radius: 34px; gap: 22px; }
+#call .cbtn { width: 64px; height: 64px; } #call .cbtn svg { width: 28px; height: 28px; }
 .cap-l { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 8px; white-space: nowrap; font-size: 13px; font-weight: 700; opacity: .95; }
 #call.ended .btns { visibility: hidden; }
 
@@ -368,12 +395,13 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 
 <div id="app" hidden>
   <header>
-    <img class="avatar" src="/icon.svg" alt="">
+    <img class="avatar" id="peer-av" src="/icon.svg" alt="">
     <div class="who">
       <div class="name" id="partner">ハムハムトーク</div>
       <div class="days" id="days"></div>
     </div>
     <button class="ibtn" id="album-btn" aria-label="アルバム"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 16"/></svg></button>
+    <button class="ibtn" id="vcall-btn" aria-label="ビデオ通話をかける" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12.5" height="11" rx="3"/><path d="m15.5 11 5-3v8l-5-3"/></svg></button>
     <button class="ibtn" id="call-btn" aria-label="電話をかける" hidden><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>
     <button class="ibtn" id="menu-btn" aria-label="メニュー"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </header>
@@ -405,6 +433,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 
 <dialog id="menu">
   <h2>せってい</h2>
+  <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
   <button class="item" id="logout-btn">🚪 ログアウト<small>べつの端末では、なまえとパスワードでログインできるはむ</small></button>
@@ -425,6 +454,14 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   <div id="album-bar" hidden></div>
   <input type="file" id="album-file" accept="image/*" multiple hidden>
 </div>
+<dialog id="avatar-dlg">
+  <h2>アイコンをえらぶ</h2>
+  <div id="avatar-grid"></div>
+  <button class="item" id="avatar-photo" type="button">📷 写真からえらぶ<small>まん中を丸く切りぬいて使うはむ</small></button>
+  <button class="item" id="avatar-reset" type="button">↩︎ もとにもどす</button>
+  <input type="file" id="avatar-file" accept="image/*" hidden>
+  <button class="close" id="avatar-close" type="button">とじる</button>
+</dialog>
 <dialog id="picker">
   <h2 id="picker-title"></h2>
   <div id="picker-list"></div>
@@ -432,12 +469,16 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   <button class="close" id="picker-close" type="button">とじる</button>
 </dialog>
 <div id="call" hidden>
+  <video id="remote-video" autoplay playsinline muted></video>
+  <video id="local-video" autoplay playsinline muted></video>
   <div class="who">
-    <div class="avatar"><img src="/icon.svg" alt=""></div>
+    <div class="avatar"><img id="call-av" src="/icon.svg" alt=""></div>
     <h2 id="call-name"></h2>
     <p id="call-state"></p>
   </div>
   <div class="btns">
+    <button class="cbtn mute" id="call-cam" aria-pressed="false" aria-label="カメラ" hidden><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6.5" width="12.5" height="11" rx="3"/><path d="m15.5 11 5-3v8l-5-3M4 4l16 16"/></svg><span class="cap-l">カメラ</span></button>
+    <button class="cbtn mute" id="call-flip" aria-label="カメラ切替" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/></svg><span class="cap-l">切替</span></button>
     <button class="cbtn mute" id="call-mute" aria-pressed="false" aria-label="ミュート" hidden><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M4 4l16 16"/></svg><span class="cap-l">ミュート</span></button>
     <button class="cbtn green" id="call-accept" aria-label="出る" hidden><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span class="cap-l">出る</span></button>
     <button class="cbtn red" id="call-end" aria-label="切る"><svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none;transform:rotate(135deg)"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg><span class="cap-l" id="call-end-l">切る</span></button>
@@ -609,8 +650,10 @@ function callUI(st, text) {
   callEl.classList.toggle("ringing", st === "calling" || st === "ringing");
   $("call-name").textContent = partnerName ?? "";
   $("call-state").textContent = text ?? "";
+  callEl.classList.toggle("video", !!call.video && st !== "idle");
   $("call-accept").hidden = st !== "ringing";
   $("call-mute").hidden = st !== "connected";
+  $("call-cam").hidden = $("call-flip").hidden = !(st === "connected" && call.video && call.local?.getVideoTracks().length);
   $("call-end-l").textContent = st === "ringing" ? "ことわる" : "切る";
 }
 function ringTone(on) {            // 呼び出し音（WebAudio のやさしいピロピロ音）＋バイブ
@@ -628,7 +671,7 @@ function ringTone(on) {            // 呼び出し音（WebAudio のやさしい
   };
   beep(); ringTimer = setInterval(beep, 2200);
 }
-const rtcSend = (k, sdp) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "rtc", k, sdp }));
+const rtcSend = (k, sdp) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "rtc", k, sdp, video: !!call.video }));
 function endCall(note, { notify = true, missed = false } = {}) {
   const was = call.st;
   ringTone(false); clearInterval(ticker); clearTimeout(call.timeout);
@@ -637,22 +680,34 @@ function endCall(note, { notify = true, missed = false } = {}) {
   try { wake?.release(); } catch {} wake = null;
   if (notify && was !== "idle") rtcSend("bye");
   const wasCaller = call.caller;
-  Object.assign(call, { st: "idle", pc: null, local: null, offer: null, caller: false, t0: 0 });
-  $("call-mute").setAttribute("aria-pressed", "false");
-  $("remote").srcObject = null;
+  const wasVideo = call.video;
+  Object.assign(call, { st: "idle", pc: null, local: null, offer: null, caller: false, t0: 0, video: false, facing: "user" });
+  for (const id of ["call-mute", "call-cam"]) $(id).setAttribute("aria-pressed", "false");
+  $("remote").srcObject = null; $("remote-video").srcObject = null; $("local-video").srcObject = null;
+  callEl.classList.remove("vlive");
   if (was !== "idle") {   // 終わった理由をすこし見せてから閉じる
     callEl.hidden = false; callEl.classList.remove("ringing"); callEl.classList.add("ended"); $("call-state").textContent = note ?? "";
     clearTimeout(call.hide); call.hide = setTimeout(() => { if (call.st === "idle") { callEl.hidden = true; callEl.classList.remove("ended"); } }, 1500);
   }
-  if (missed && wasCaller) send("text", "📞 電話したけど出られなかったはむ");
+  if (missed && wasCaller) send("text", wasVideo ? "📹 ビデオ通話したけど出られなかったはむ" : "📞 電話したけど出られなかったはむ");
+}
+async function getMedia(video) {
+  const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  if (!video) return navigator.mediaDevices.getUserMedia({ audio, video: false });
+  try { return await navigator.mediaDevices.getUserMedia({ audio, video: { facingMode: call.facing ?? "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } }); }
+  catch (err) { if (err?.name === "NotAllowedError") throw err; toast("カメラが使えないので、音声だけでつなぐはむ"); return navigator.mediaDevices.getUserMedia({ audio, video: false }); }
 }
 async function newPeer() {
   const ice = await api("/api/ice").catch(() => null);
   const pc = new RTCPeerConnection({ iceServers: ice?.iceServers ?? [{ urls: "stun:stun.l.google.com:19302" }] });
   call.pc = pc;
-  call.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+  call.local = await getMedia(call.video);
   for (const t of call.local.getTracks()) pc.addTrack(t, call.local);
-  pc.ontrack = (e) => { $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {}); };
+  if (call.local.getVideoTracks().length) $("local-video").srcObject = call.local;
+  pc.ontrack = (e) => {
+    $("remote").srcObject = e.streams[0]; $("remote").play().catch(() => {});
+    if (e.track.kind === "video") { $("remote-video").srcObject = e.streams[0]; $("remote-video").play().catch(() => {}); callEl.classList.add("vlive"); }
+  };
   pc.onconnectionstatechange = () => {
     if (pc !== call.pc) return;
     if (pc.connectionState === "connected") onConnected();
@@ -669,16 +724,21 @@ const gathered = (pc) => new Promise((res) => {   // 経路をぜんぶ集めて
 function onConnected() {
   if (call.st === "connected" && call.t0) return;
   ringTone(false); clearTimeout(call.timeout); call.t0 = Date.now();
-  callUI("connected", "00:00"); buzz(60);
+  callUI("connected", "00:00"); buzz(60); callEl.classList.toggle("vlive", !!call.pc?.getReceivers().some((r) => r.track?.kind === "video"));
+  for (const sender of call.pc?.getSenders() ?? []) {   // 通信量をおさえる（ビデオは約 0.8Mbps まで）
+    if (sender.track?.kind !== "video") continue;
+    try { const p = sender.getParameters(); p.encodings = p.encodings?.length ? p.encodings : [{}]; p.encodings[0].maxBitrate = 800000; sender.setParameters(p).catch(() => {}); } catch {}
+  }
   clearInterval(ticker);
   ticker = setInterval(() => { const s = Math.floor((Date.now() - call.t0) / 1000); $("call-state").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 500);
   navigator.wakeLock?.request("screen").then((w) => (wake = w)).catch(() => {});
 }
-async function startCall() {
+async function startCall(video = false) {
   if (call.st !== "idle") return;
+  call.video = !!video; call.facing = "user";
   if (!partnerName) return toast("相手が来てから電話できるはむ");
   if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) return toast("このブラウザは電話に対応してないはむ");
-  call.caller = true; callUI("calling", "呼び出し中…");
+  call.caller = true; callUI("calling", video ? "ビデオ呼び出し中…" : "呼び出し中…");
   try {
     const pc = await newPeer();
     await pc.setLocalDescription(await pc.createOffer());
@@ -706,8 +766,8 @@ async function acceptCall() {
 function handleRtc(d) {
   if (d.k === "offer") {
     if (call.st !== "idle") { if (call.offer !== d.sdp) rtcSend("bye"); return; }   // 通話中・かけ中は「話し中」
-    call.offer = d.sdp; call.caller = false;
-    callUI("ringing", "からの電話はむ📞"); ringTone(true);
+    call.offer = d.sdp; call.caller = false; call.video = !!d.video; call.facing = "user";
+    callUI("ringing", call.video ? "ビデオ通話の着信はむ📹" : "電話の着信はむ📞"); ringTone(true);
     call.timeout = setTimeout(() => call.st === "ringing" && endCall("不在着信", { notify: false }), 45000);
   } else if (d.k === "answer" && call.st === "calling" && call.caller && call.pc) {
     call.pc.setRemoteDescription({ type: "answer", sdp: d.sdp }).catch(() => endCall("つながらなかったはむ…"));
@@ -716,7 +776,23 @@ function handleRtc(d) {
     endCall(call.st === "ringing" ? "不在着信" : call.st === "calling" && !call.t0 ? "出られないみたいはむ" : "通話がおわったはむ", { notify: false });
   }
 }
-$("call-btn").addEventListener("click", startCall);
+$("call-btn").addEventListener("click", () => startCall(false));
+$("vcall-btn").addEventListener("click", () => startCall(true));
+$("call-cam").addEventListener("click", () => {
+  const off = $("call-cam").getAttribute("aria-pressed") !== "true";
+  $("call-cam").setAttribute("aria-pressed", off);
+  call.local?.getVideoTracks().forEach((t) => (t.enabled = !off));
+});
+$("call-flip").addEventListener("click", async () => {   // 前面・背面カメラの切りかえ
+  try {
+    const next = call.facing === "environment" ? "user" : "environment";
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: next, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    const track = s.getVideoTracks()[0], old = call.local.getVideoTracks()[0];
+    await call.pc.getSenders().find((x) => x.track?.kind === "video")?.replaceTrack(track);
+    call.local.removeTrack(old); old.stop(); call.local.addTrack(track); call.facing = next;
+    $("local-video").style.transform = next === "user" ? "scaleX(-1)" : "none";
+  } catch { toast("カメラを切りかえられなかったはむ"); }
+});
 $("call-accept").addEventListener("click", acceptCall);
 $("call-end").addEventListener("click", () => endCall(call.st === "ringing" ? "ことわったはむ" : "切ったはむ", { missed: call.st === "calling" && !call.t0 }));
 $("call-mute").addEventListener("click", () => {
@@ -793,7 +869,7 @@ function startChat() {
       $("grid-img").hidden = t.dataset.tab !== "img"; $("grid-emo").hidden = t.dataset.tab !== "emo";
     });
   }
-  buildDance();
+  buildDance(); buildAvatarPicker();
   connect();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js")
@@ -822,11 +898,45 @@ function buildDance() {
     box.append(im);
   }
 }
+// ---- アイコン ----
+function avatarOf(id) {
+  const a = roomMembers.find((m) => m.id === id)?.avatar ?? "";
+  if (a.startsWith("sticker:") && /^[a-z]{2,16}$/.test(a.slice(8))) return [stickerSrc(a.slice(8)), true];
+  if (a.startsWith("photo:")) return [`/api/avatar/${id}?v=${encodeURIComponent(a.slice(6))}&token=${encodeURIComponent(token)}`, false];
+  return ["/icon.svg", false];
+}
+function setAv(img, id) {
+  const [src, st] = avatarOf(id);
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
+  img.classList.toggle("st", st);
+}
+const partnerId = () => roomMembers.find((m) => m.id !== meId)?.id;
+function refreshAvatars() {
+  const pid = partnerId();
+  setAv($("peer-av"), pid); setAv($("call-av"), pid); setAv($("my-av"), meId);
+  for (const [i, c] of [...document.querySelectorAll("#avatar-grid button")].entries()) c.classList.toggle("cur", (roomMembers.find((m) => m.id === meId)?.avatar ?? "") === `sticker:${IMG_STICKERS[i]}`);
+  if (messages.size || pending.size) render(false);
+}
+function buildAvatarPicker() {
+  for (const name of IMG_STICKERS) {
+    const b = mk("button"); b.type = "button"; b.setAttribute("aria-label", "アイコン");
+    const im = mk("img"); im.src = stickerSrc(name); im.alt = ""; b.append(im);
+    b.addEventListener("click", async () => { const r = await api("/api/avatar/set", { method: "POST", body: JSON.stringify({ sticker: name }) }); if (r.ok) { $("avatar-dlg").close(); toast("アイコンをかえたはむ💕"); } });
+    $("avatar-grid").append(b);
+  }
+}
+async function squareJpeg(file, side = 256) {   // 中央を正方形に切りぬいて縮小
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const m = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = side;
+  const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, side, side);
+  ctx.drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, side, side);
+  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
+}
 function setPartner(name) {
   partnerName = name;
   $("partner").textContent = name ? `${name} 💕` : "ハムハムトーク";
   $("banner").hidden = !!name;
-  $("call-btn").hidden = !name;
+  $("call-btn").hidden = $("vcall-btn").hidden = !name;
 }
 
 function connect() {
@@ -851,7 +961,7 @@ function handle(d) {
     messages.clear();
     for (const m of d.messages) messages.set(m.id, m);
     // つなぎなおしたときに、読んでいる位置が飛ばないようにする（最初の 1 回だけ下まで）
-    setPartner(d.partner); renderDates(); applyDay(); render(first || nearBottom()); markRead();
+    setPartner(d.partner); renderDates(); applyDay(); refreshAvatars(); render(first || nearBottom()); markRead();
   } else if (d.t === "msg") {
     messages.set(d.m.id, d.m);
     if (d.cid) { adopt(d.cid, d.m.id); pending.delete(d.cid); }
@@ -862,13 +972,16 @@ function handle(d) {
     if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
     if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); render(false); }
+  } else if (d.t === "avatar") {
+    const m = roomMembers.find((x) => x.id === d.id); if (m) m.avatar = d.avatar;
+    refreshAvatars();
   } else if (d.t === "album") {
     albumChanged();
   } else if (d.t === "rtc") {
     handleRtc(d);
   } else if (d.t === "partner") {
-    if (d.id && !roomMembers.some((m) => m.id === d.id)) roomMembers.push({ id: d.id, name: d.name });
-    setPartner(d.name); renderDates(); toast(`${d.name} がおへやに来たはむ🐹💕`);
+    if (d.id && !roomMembers.some((m) => m.id === d.id)) roomMembers.push({ id: d.id, name: d.name, avatar: "" });
+    setPartner(d.name); renderDates(); refreshAvatars(); toast(`${d.name} がおへやに来たはむ🐹💕`);
   } else if (d.t === "anniv") {
     anniversary = d.date || null; showDays();
   } else if (d.t === "bday") {
@@ -913,7 +1026,8 @@ function buildRow(m) {
     body = document.createElement("div"); body.className = "bubble"; body.textContent = m.body;
   }
   const meta = document.createElement("div"); meta.className = "meta";
-  row.append(body, meta);
+  const av = document.createElement("img"); av.className = "av"; av.alt = ""; av.decoding = "async";
+  row.append(av, body, meta);
   if (animateNew) { row.classList.add("pop"); row.addEventListener("animationend", (e) => { if (e.target === row) { row.classList.remove("pop"); if (pinned) log.scrollTop = log.scrollHeight; } }); }
   return row;
 }
@@ -924,6 +1038,7 @@ function updateRow(row, m, cont, tail) {
   row.classList.toggle("tail", tail);
   const text = (m.sender === meId && m.id && m.id <= partnerRead ? "既読<br>" : "") + (m.id ? fmtTime(m.ts) : "送信中");
   if (m.kind === "image") { const im = row.querySelector("img.photo"); if (im) im.dataset.id = m.body.split("|")[0]; }
+  if (m.sender !== meId) setAv(row.firstChild, m.sender);
   const meta = row.lastChild;
   if (meta._t !== text) { meta.innerHTML = text; meta._t = text; }
 }
@@ -1242,6 +1357,19 @@ text.addEventListener("focus", () => { $("stickers").hidden = true; $("sticker-b
 $("menu-btn").addEventListener("click", () => $("menu").showModal());
 $("menu-close").addEventListener("click", () => $("menu").close());
 $("invite-btn").addEventListener("click", () => copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！あの人に送ってね"));
+$("avatar-btn").addEventListener("click", () => { $("menu").close(); $("avatar-dlg").showModal(); });
+$("avatar-close").addEventListener("click", () => $("avatar-dlg").close());
+$("avatar-photo").addEventListener("click", () => $("avatar-file").click());
+$("avatar-reset").addEventListener("click", async () => { const r = await api("/api/avatar/set", { method: "POST", body: JSON.stringify({ sticker: "" }) }); if (r.ok) { $("avatar-dlg").close(); toast("もとにもどしたはむ"); } });
+$("avatar-file").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try {
+    const blob = await squareJpeg(f);
+    const res = await fetch("/api/avatar", { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
+    const d = await res.json(); if (!res.ok) throw new Error(d.error);
+    $("avatar-dlg").close(); toast("アイコンをかえたはむ💕");
+  } catch { toast("アイコンをかえられなかったはむ…"); }
+});
 $("pass-btn").addEventListener("click", async () => {
   const password = prompt("新しいパスワード（6文字以上）");
   if (!password) return;

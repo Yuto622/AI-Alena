@@ -70,9 +70,10 @@ export class Room extends DurableObject {
       CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, ts INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS album_items (album INTEGER NOT NULL, image TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (album, image));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, member INTEGER NOT NULL, ts INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS avatars (member INTEGER PRIMARY KEY, data BLOB NOT NULL, ts INTEGER NOT NULL);
     `);
     // ログイン制にする前に作られたおへや用の列追加（すでにあれば何もしない）
-    for (const col of ["pass TEXT", "fails INTEGER NOT NULL DEFAULT 0", "lock_until INTEGER NOT NULL DEFAULT 0"]) {
+    for (const col of ["pass TEXT", "fails INTEGER NOT NULL DEFAULT 0", "lock_until INTEGER NOT NULL DEFAULT 0", "avatar TEXT"]) {
       try {
         this.sql.exec(`ALTER TABLE members ADD COLUMN ${col}`);
       } catch {}
@@ -88,7 +89,7 @@ export class Room extends DurableObject {
     this.sql.exec("INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
   }
   members() {
-    return this.sql.exec("SELECT id, name, read_id FROM members ORDER BY id").toArray();
+    return this.sql.exec("SELECT id, name, read_id, avatar FROM members ORDER BY id").toArray();
   }
   /** この端末用のログイン状態（セッション）を作る */
   newSession(memberId) {
@@ -176,7 +177,7 @@ export class Room extends DurableObject {
       pair[1].send(JSON.stringify(this.initPayload(me.id)));
       // 電話が鳴っている最中に開いたら、そのまま着信画面を出す
       const ring = JSON.parse(this.get("ring") ?? "null");
-      if (ring && ring.from !== me.id && Date.now() - ring.ts < RING_MS) pair[1].send(JSON.stringify({ t: "rtc", k: "offer", sdp: ring.sdp, from: ring.from }));
+      if (ring && ring.from !== me.id && Date.now() - ring.ts < RING_MS) pair[1].send(JSON.stringify({ t: "rtc", k: "offer", sdp: ring.sdp, video: !!ring.video, from: ring.from }));
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
 
@@ -197,6 +198,30 @@ export class Room extends DurableObject {
       const id = randomHex(16);
       this.sql.exec("INSERT INTO images (id, data, ts) VALUES (?, ?, ?)", id, data, Date.now());
       return json({ id });
+    }
+
+    // ---- それぞれのアイコン（スタンプのイラスト or 写真）----
+    if (path === "/api/avatar" && request.method === "POST") {   // 写真をアイコンにする（端末で正方形に切って縮小ずみ）
+      const data = await request.arrayBuffer();
+      if (data.byteLength > 300_000) return json({ error: "画像が大きすぎるはむ" }, 413);
+      const head = new Uint8Array(data.slice(0, 3));
+      if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return json({ error: "JPEG だけ送れるはむ" }, 415);
+      const ts = Date.now();
+      this.sql.exec("INSERT OR REPLACE INTO avatars (member, data, ts) VALUES (?, ?, ?)", me.id, data, ts);
+      return this.setAvatar(me.id, `photo:${ts}`);
+    }
+    if (path === "/api/avatar/set" && request.method === "POST") {   // スタンプをアイコンにする／もとにもどす
+      const body = await request.json().catch(() => ({}));
+      const name = String(body.sticker ?? "");
+      if (name && !/^[a-z]{2,16}$/.test(name)) return json({ error: "bad sticker" }, 400);
+      this.sql.exec("DELETE FROM avatars WHERE member = ?", me.id);
+      return this.setAvatar(me.id, name ? `sticker:${name}` : "");
+    }
+    const av = /^\/api\/avatar\/(\d+)$/.exec(path);
+    if (av && request.method === "GET") {
+      const row = this.sql.exec("SELECT data FROM avatars WHERE member = ?", Number(av[1])).toArray()[0];
+      if (!row) return json({ error: "not found" }, 404);
+      return new Response(row.data, { headers: { "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=31536000, immutable" } });
     }
 
     const img = /^\/api\/img\/([0-9a-f]{32})$/.exec(path);
@@ -245,6 +270,12 @@ export class Room extends DurableObject {
     }
 
     return json({ error: "not found" }, 404);
+  }
+
+  setAvatar(id, avatar) {
+    this.sql.exec("UPDATE members SET avatar = ? WHERE id = ?", avatar, id);
+    this.broadcast({ t: "avatar", id, avatar });
+    return json({ ok: true, avatar });
   }
 
   albumApi(request, path, me) {
@@ -328,7 +359,7 @@ export class Room extends DurableObject {
       partner: partner?.name ?? null,
       partnerRead: partner?.read_id ?? 0,
       anniversary: this.get("anniversary"),
-      members: members.map(({ id, name }) => ({ id, name })),
+      members: members.map(({ id, name, avatar }) => ({ id, name, avatar: avatar ?? "" })),
       birthdays: JSON.parse(this.get("birthdays") ?? "{}"),
       messages,
     };
@@ -377,9 +408,10 @@ export class Room extends DurableObject {
       if (!["offer", "answer", "bye"].includes(k)) return;
       const sdp = typeof data.sdp === "string" && data.sdp.length <= MAX_SDP ? data.sdp : undefined;
       if (k !== "bye" && !sdp) return;
-      if (k === "offer") this.set("ring", JSON.stringify({ from: meId, sdp, ts: Date.now() }));
+      const video = !!data.video;
+      if (k === "offer") this.set("ring", JSON.stringify({ from: meId, sdp, video, ts: Date.now() }));
       else this.set("ring", "null");
-      const text = JSON.stringify({ t: "rtc", k, sdp, from: meId });
+      const text = JSON.stringify({ t: "rtc", k, sdp, video, from: meId });
       for (const other of this.ctx.getWebSockets()) {
         if (other.deserializeAttachment()?.id === meId) continue;
         try { other.send(text); } catch {}
