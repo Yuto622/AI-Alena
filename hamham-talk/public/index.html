@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ハムハムトーク</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#FFF3EC" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1D1514" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F1F2F4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ハムハム">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -19,40 +18,28 @@
 /* ============ いろ（--h: メインの色相 / --h2: 背景のもうひとつの色相。節目の日はここを差しかえる） ============ */
 :root {
   --h: 350; --h2: 22;
+  color-scheme: light;
+  --bg: hsl(220 12% 95%);
+  --bg-art: none;                       /* ふだんは無地の薄いグレー。節目の日だけ下で色がつく */
+  --panel: hsl(0 0% 100% / .9);
+  --glass: hsl(0 0% 100% / .72);
+  --ink: hsl(14 24% 24%); --sub: hsl(14 10% 50%); --line: hsl(220 12% 89%);
+  --accent: hsl(var(--h) 86% 62%); --accent2: hsl(calc(var(--h2) + 4) 96% 60%);
+  --mine1: hsl(calc(var(--h) - 12) 100% 93%); --mine2: hsl(calc(var(--h) - 6) 92% 88%);   /* 自分の吹き出し: パステルピンク */
+  --btn1: hsl(calc(var(--h) - 14) 100% 74%); --btn2: hsl(calc(var(--h) - 4) 92% 64%);     /* ボタン: はっきりしたピンク */
+  --theirs: hsl(0 0% 100% / .96);
+  --soft: hsl(calc(var(--h) - 8) 100% 95%);
+  --field: hsl(0 0% 100% / .92);
+  --shadow: hsl(var(--h) 60% 45% / .28);
+  --pat: .55;
+}
+/* 節目の日だけ、背景に色がつく */
+html[data-day]:not([data-day=""]) {
   --bg: hsl(var(--h2) 100% 97%);
   --bg-art:
     radial-gradient(70% 45% at 0% 0%, hsl(var(--h) 100% 93% / .95), transparent 70%),
     radial-gradient(60% 45% at 100% 18%, hsl(var(--h2) 100% 91% / .9), transparent 70%),
     radial-gradient(80% 55% at 40% 105%, hsl(var(--h) 100% 94% / .9), transparent 70%);
-  --panel: hsl(0 0% 100% / .88);
-  --glass: hsl(var(--h2) 100% 98% / .7);
-  --ink: hsl(14 32% 22%); --sub: hsl(14 16% 50%); --line: hsl(var(--h) 55% 91%);
-  --accent: hsl(var(--h) 86% 62%); --accent2: hsl(calc(var(--h2) + 4) 96% 60%);
-  --mine1: hsl(calc(var(--h) - 14) 100% 79%); --mine2: hsl(calc(var(--h) - 4) 94% 66%);   /* 自分の吹き出しは、赤みを抑えてピンク寄りに */
-  --theirs: hsl(0 0% 100% / .96);
-  --soft: hsl(var(--h) 100% 94%);
-  --field: hsl(0 0% 100% / .92);
-  --shadow: hsl(var(--h) 60% 45% / .28);
-  --pat: .55;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: hsl(var(--h2) 24% 8%);
-    --bg-art:
-      radial-gradient(70% 45% at 0% 0%, hsl(var(--h) 45% 20% / .9), transparent 70%),
-      radial-gradient(60% 45% at 100% 18%, hsl(var(--h2) 45% 17% / .9), transparent 70%),
-      radial-gradient(80% 55% at 40% 105%, hsl(var(--h) 40% 15% / .9), transparent 70%);
-    --panel: hsl(var(--h2) 18% 14% / .92);
-    --glass: hsl(var(--h2) 22% 10% / .7);
-    --ink: hsl(15 40% 93%); --sub: hsl(15 14% 66%); --line: hsl(var(--h) 20% 22%);
-    --accent: hsl(var(--h) 100% 76%);
-    --mine1: hsl(calc(var(--h) - 12) 88% 68%); --mine2: hsl(calc(var(--h) - 2) 80% 58%);
-    --theirs: hsl(var(--h2) 14% 21% / .96);
-    --soft: hsl(var(--h) 28% 22%);
-    --field: hsl(var(--h2) 14% 18% / .95);
-    --shadow: hsl(0 0% 0% / .5);
-    --pat: .35;
-  }
 }
 /* 節目の日のテーマ（html の data-day に入る） */
 html[data-day="days"]      { --h: 24;  --h2: 46; }   /* 100日ごと … ゴールド */
@@ -119,7 +106,7 @@ svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-widt
 .card input + input { margin-top: 10px; }
 .primary {
   width: 100%; margin-top: 14px; padding: 15px; border-radius: 20px; color: #fff; font-weight: 900; font-size: 17px; letter-spacing: .04em;
-  background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 10px 22px -8px var(--shadow); transition: transform .15s, filter .2s;
+  background: linear-gradient(135deg, var(--btn1), var(--btn2)); box-shadow: 0 10px 22px -8px var(--shadow); transition: transform .15s, filter .2s;
 }
 .primary:active { transform: scale(.97); }
 .primary:disabled { opacity: .5; }
@@ -151,7 +138,7 @@ header .days.hot {
 .ibtn.on { color: var(--accent); background: var(--soft); }
 #banner, .banner { position: relative; z-index: 2; background: var(--soft); padding: 11px 16px; font-size: 14px; display: flex; gap: 12px; align-items: center; font-weight: 500; }
 #banner span, .banner span { flex: 1; }
-#banner button, .banner button { background: linear-gradient(135deg, var(--mine1), var(--mine2)); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 900; white-space: nowrap; }
+#banner button, .banner button { background: linear-gradient(135deg, var(--btn1), var(--btn2)); color: #fff; border-radius: 999px; padding: 8px 14px; font-weight: 900; white-space: nowrap; }
 .banner .x { background: none !important; color: var(--sub) !important; padding: 8px !important; }
 
 #logwrap { position: relative; flex: 1; min-height: 0; display: flex; }
@@ -175,7 +162,7 @@ header .days.hot {
   overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; }
 #log::-webkit-scrollbar { display: none; }
 #down { position: absolute; z-index: 2; right: 14px; bottom: 12px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
-  color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 8px 20px -6px var(--shadow); animation: pop-in .3s cubic-bezier(.2, 1.6, .4, 1); }
+  color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); box-shadow: 0 8px 20px -6px var(--shadow); animation: pop-in .3s cubic-bezier(.2, 1.6, .4, 1); }
 #unread { position: absolute; top: -7px; right: -5px; min-width: 21px; height: 21px; border-radius: 11px; padding: 0 6px;
   background: #fff; color: var(--accent); font-size: 12px; font-weight: 900; line-height: 21px; box-shadow: 0 2px 8px var(--shadow); }
 @keyframes pop-in { from { opacity: 0; transform: scale(.4); } }
@@ -189,7 +176,7 @@ header .days.hot {
   max-width: min(78%, 480px); padding: 9px 15px; border-radius: 22px; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500;
   background: var(--theirs); box-shadow: 0 1px 2px rgba(0, 0, 0, .05), 0 8px 18px -10px var(--shadow);
 }
-.mine .bubble { background: linear-gradient(135deg, var(--mine1), var(--mine2)); color: #fff; box-shadow: 0 8px 18px -8px var(--shadow); }
+.mine .bubble { background: linear-gradient(135deg, var(--mine1), var(--mine2)); color: var(--ink); box-shadow: 0 6px 14px -9px var(--shadow); }
 /* 連続した吹き出しは角をつなげ、いちばん下だけしっぽをつける */
 .row:not(.mine):not(.tail) .bubble { border-bottom-left-radius: 8px; }
 .row:not(.mine).tail .bubble { border-bottom-left-radius: 6px; }
@@ -233,7 +220,7 @@ header .days.hot {
 @keyframes sheet { from { opacity: 0; transform: translateY(18px); } }
 #stickers .tabs { display: flex; gap: 8px; padding: 10px 12px 4px; }
 #stickers .tab { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 900; color: var(--sub); background: var(--soft); transition: all .15s; }
-#stickers .tab.on { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#stickers .tab.on { color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); }
 #stickers .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 12px 12px; overflow-y: auto; }
 #stickers .grid button { border-radius: 18px; padding: 6px 2px; background: var(--soft); transition: transform .15s; }
 #stickers .grid button:active { transform: scale(.92); }
@@ -254,10 +241,10 @@ header .days.hot {
 #text { flex: 1; min-width: 0; resize: none; font: inherit; font-weight: 500; color: var(--ink); background: transparent; border: 0; outline: none; padding: 8px 8px 8px 12px; max-height: 132px; line-height: 1.5; }
 #text::placeholder { color: var(--sub); opacity: .7; }
 #hamu { height: 34px; padding: 0 12px; margin: 0 0 1px; border-radius: 17px; font-weight: 900; font-size: 13px; color: var(--sub); background: var(--soft); transition: all .2s; flex-shrink: 0; }
-#hamu[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 4px 10px -3px var(--shadow); }
+#hamu[aria-pressed="true"] { color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); box-shadow: 0 4px 10px -3px var(--shadow); }
 #send {
   width: 46px; height: 46px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, var(--mine1), var(--mine2)); box-shadow: 0 8px 18px -6px var(--shadow); transition: transform .15s, opacity .2s, filter .2s;
+  background: linear-gradient(135deg, var(--btn1), var(--btn2)); box-shadow: 0 8px 18px -6px var(--shadow); transition: transform .15s, opacity .2s, filter .2s;
 }
 #send svg { stroke-width: 2.6; }
 #send:not(:disabled):active { transform: scale(.88); }
@@ -296,7 +283,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   background: var(--glass); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); border-bottom: 1px solid var(--line); }
 .ahead .atitle { flex: 1; min-width: 0; font-weight: 900; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
 .ahead .tbtn { padding: 9px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; color: var(--accent); background: var(--soft); }
-.ahead .tbtn.on { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+.ahead .tbtn.on { color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); }
 #album-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 110px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .agrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
 .acard { text-align: left; border-radius: 24px; padding: 8px 8px 12px; background: var(--panel); box-shadow: 0 10px 22px -14px var(--shadow), 0 0 0 1px var(--line); transition: transform .15s; }
@@ -320,12 +307,12 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 .aempty img { display: block; width: 130px; margin: 0 auto 8px; filter: drop-shadow(0 8px 14px var(--shadow)); }
 #album-bar { position: absolute; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 10px; border-radius: 26px;
   background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 14px 34px -12px var(--shadow), 0 0 0 1px var(--line); animation: sheet .24s; }
-#album-bar button { flex: 1; padding: 13px 8px; border-radius: 18px; font-weight: 900; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#album-bar button { flex: 1; padding: 13px 8px; border-radius: 18px; font-weight: 900; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); }
 #album-bar button.sub { color: var(--sub); background: var(--soft); }
 #album-bar button:disabled { opacity: .4; }
 #picker .row2 { display: flex; gap: 8px; margin-top: 12px; }
 #picker input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--ink); padding: 11px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); }
-#picker .row2 button { padding: 0 16px; border-radius: 14px; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#picker .row2 button { padding: 0 16px; border-radius: 14px; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--btn1), var(--btn2)); }
 #viewer .vbtn { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: #fff; font-size: 15px; font-weight: 900; padding: 12px 22px; border-radius: 999px; background: rgba(255, 255, 255, .22); backdrop-filter: blur(8px); }
 #viewer .nav { position: absolute; top: 50%; width: 48px; height: 64px; margin-top: -32px; color: #fff; font-size: 34px; font-weight: 900; background: rgba(255, 255, 255, .16); border-radius: 18px; }
 #viewer .nav.prev { left: 8px; } #viewer .nav.next { right: 8px; }
