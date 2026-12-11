@@ -46,3 +46,47 @@ test("節目の日", () => {
   assert.equal(specialDay(null, [], at(2026, 2, 14)).id, "valentine");
   assert.equal(specialDay(null, [], at(2026, 5, 5)), null);
 });
+
+// ---- ふたりで遊ぶゲーム ----
+import { Sim, World, TIERS, LINE } from "./public/game.js";
+import { newGame, applyMove, legalMoves, count } from "./public/othello.js";
+
+test("合体ゲーム: 同じ記録からは、どの端末でも同じ盤面になる", () => {
+  const drops = Array.from({ length: 70 }, (_, i) => ({ x: 25 + ((i * 97) % 310), by: (i % 2) + 1 }));
+  const a = new Sim(4242), b = new Sim(4242);
+  a.fastForward(drops); b.fastForward(drops);
+  assert.equal(JSON.stringify(a.world.bodies), JSON.stringify(b.world.bodies));
+  assert.deepEqual(a.scores, b.scores);
+  assert.ok(a.world.bodies.every((x) => x.x >= x.r - 0.5 && x.x <= 360 - x.r + 0.5 && x.y <= 560 - x.r + 0.5), "箱の外に出ない");
+});
+test("合体ゲーム: 同じスタンプは合体し、「大好き」どうしは消えてボーナス、あふれるとおしまい", () => {
+  const w = new World(); w.spawn(3, 100, 500); w.spawn(3, 102, 500);
+  for (let i = 0; i < 30; i++) w.step(1 / 60);
+  assert.deepEqual(w.bodies.map((b) => b.t), [4]);
+  const top = new World(); top.spawn(TIERS.length - 1, 100, 400); top.spawn(TIERS.length - 1, 110, 400);
+  for (let i = 0; i < 30; i++) top.step(1 / 60);
+  assert.equal(top.bodies.length, 0); assert.equal(top.score, 100);
+  const full = new World(), pat = [10, 8, 6, 4];   // 合体しにくい大きさをどんどん積むと、あふれる
+  for (let i = 0; i < 60 && !full.over; i++) { full.spawn(pat[i % 4], 40 + ((i * 131) % 280), 120); for (let k = 0; k < 40; k++) full.step(1 / 60); }
+  for (let k = 0; k < 400 && !full.over; k++) full.step(1 / 60);
+  assert.ok(full.over, "あふれ線を越えたままだとおしまい");
+});
+test("オセロ: 最初の打てる場所・ひっくり返し・交互・反則", () => {
+  const g = newGame(1, 2);
+  assert.deepEqual(legalMoves(g.board, "b").sort((a, b) => a - b), [19, 26, 37, 44]);
+  assert.equal(applyMove(g, 2, 19), null, "白の番ではない");
+  assert.equal(applyMove(g, 1, 0), null, "ひっくり返せない場所");
+  const g2 = applyMove(g, 1, 19);
+  assert.deepEqual(count(g2.board), { b: 4, w: 1 }); assert.equal(g2.turn, "w");
+  assert.equal(applyMove(g2, 1, 18), null, "同じ人は 2 回続けて打てない");
+});
+test("オセロ: ランダムに最後まで打つとちゃんと終わり、勝者が決まる", () => {
+  let s = newGame(1, 2), seed = 7, rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let n = 0; n < 120 && !s.over; n++) {
+    const moves = legalMoves(s.board, s.turn);
+    assert.ok(moves.length, "打てる場所がないのに自分の番になっていない");
+    s = applyMove(s, s.turn === "b" ? 1 : 2, moves[Math.floor(rnd() * moves.length)]);
+  }
+  assert.ok(s.over); const c = count(s.board);
+  assert.equal(s.winner, c.b === c.w ? null : c.b > c.w ? 1 : 2);
+});

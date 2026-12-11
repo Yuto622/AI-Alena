@@ -1,6 +1,7 @@
 // ハムハムトーク 🐹 ふたり専用メッセージアプリ（Cloudflare Workers + Durable Object）
 import { DurableObject } from "cloudflare:workers";
 import { generateVapidKeys, sendPush } from "./push.js";
+import { newGame as newOthello, applyMove as othelloMove } from "../public/othello.js";
 
 const HISTORY_LIMIT = 1000;
 const MAX_TEXT = 2000;
@@ -272,6 +273,51 @@ export class Room extends DurableObject {
     return json({ error: "not found" }, 404);
   }
 
+  /** ふたりで交互に遊ぶゲーム（合体ゲーム / オセロ）。順番と勝敗はここで管理する */
+  gameMsg(meId, data) {
+    const g = data.g;
+    if (g !== "suika" && g !== "othello") return;
+    const other = this.members().find((m) => m.id !== meId)?.id;
+    if (!other) return;                                         // 相手がまだ来ていない
+    let st = JSON.parse(this.get(`game:${g}`) ?? "null");
+    const finish = (winner) => {                               // 通算の勝ち数
+      const tally = JSON.parse(this.get("tally") ?? "{}");
+      tally[g] = tally[g] ?? {};
+      if (winner) tally[g][winner] = (tally[g][winner] ?? 0) + 1;
+      this.set("tally", JSON.stringify(tally));
+    };
+    if (data.a === "new") {
+      st = g === "suika"
+        ? { seed: crypto.getRandomValues(new Uint32Array(1))[0], drops: [], first: meId, over: false, scores: {}, winner: null }
+        : newOthello(meId, other);
+    } else if (!st) {
+      return;
+    } else if (g === "suika" && data.a === "drop") {
+      const turn = st.drops.length % 2 === 0 ? st.first : st.first === meId ? other : meId;
+      const x = Number(data.x);
+      if (st.over || turn !== meId || !(x >= 0 && x <= 360) || st.drops.length >= 400) return;
+      st.drops.push({ x: Math.round(x * 100) / 100, by: meId });
+    } else if (g === "suika" && data.a === "end") {
+      if (st.over) return;
+      const ids = new Set(this.members().map((m) => m.id));
+      const scores = {};
+      for (const [k, v] of Object.entries(data.scores ?? {})) if (ids.has(Number(k))) scores[k] = Math.max(0, Math.min(10_000_000, Math.floor(Number(v) || 0)));
+      const a = scores[meId] ?? 0, b = scores[other] ?? 0;
+      st.over = true; st.scores = scores; st.winner = a === b ? null : a > b ? meId : other;
+      finish(st.winner);
+    } else if (g === "othello" && data.a === "move") {
+      const next = othelloMove(st, meId, Number(data.i));
+      if (!next) return;
+      st = next;
+      if (st.over) finish(st.winner);
+    } else {
+      return;
+    }
+    this.set(`game:${g}`, JSON.stringify(st));
+    this.broadcast({ t: "game", g, state: st, tally: JSON.parse(this.get("tally") ?? "{}") });
+    if (data.a !== "end") this.ctx.waitUntil(this.notifyPartner(meId));   // 相手の番になったらお知らせ
+  }
+
   setAvatar(id, avatar) {
     this.sql.exec("UPDATE members SET avatar = ? WHERE id = ?", avatar, id);
     this.broadcast({ t: "avatar", id, avatar });
@@ -360,6 +406,8 @@ export class Room extends DurableObject {
       partnerRead: partner?.read_id ?? 0,
       anniversary: this.get("anniversary"),
       members: members.map(({ id, name, avatar }) => ({ id, name, avatar: avatar ?? "" })),
+      games: { suika: JSON.parse(this.get("game:suika") ?? "null"), othello: JSON.parse(this.get("game:othello") ?? "null") },
+      tally: JSON.parse(this.get("tally") ?? "{}"),
       birthdays: JSON.parse(this.get("birthdays") ?? "{}"),
       messages,
     };
@@ -402,6 +450,8 @@ export class Room extends DurableObject {
       const id = Number(data.id) || 0;
       this.sql.exec("UPDATE members SET read_id = MAX(read_id, ?) WHERE id = ?", id, meId);
       this.broadcast({ t: "read", by: meId, id });
+    } else if (data.t === "game") {
+      this.gameMsg(meId, data);
     } else if (data.t === "rtc") {
       // 電話のやりとり（offer / answer / bye）を、相手の端末へ中継するだけ
       const k = data.k;

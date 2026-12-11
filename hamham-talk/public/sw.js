@@ -5,7 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification("ハムハムトーク 🐹", {
-      body: "メッセージか電話がとどいたはむ💕",
+      body: "ハムハムトークからお知らせはむ💕",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: "hamham",

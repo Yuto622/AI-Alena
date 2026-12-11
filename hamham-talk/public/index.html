@@ -276,6 +276,43 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 .sp-card p { margin: 0 0 8px; color: var(--sub); font-weight: 700; }
 #burst { position: fixed; inset: 0; z-index: 20; }
 
+/* ============ ふたりであそぶ（合体ゲーム・オセロ） ============ */
+#game, #oth { position: fixed; inset: 0; z-index: 34; display: flex; flex-direction: column; max-width: 720px; margin: 0 auto; background: var(--bg-art), var(--bg); animation: fade .2s; }
+.gbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px 2px; }
+.gchip { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-radius: 20px; background: var(--panel); box-shadow: 0 0 0 2px var(--line) inset; transition: all .2s; }
+.gchip b { font-weight: 900; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gchip .mini { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; box-shadow: 0 2px 4px rgba(0, 0, 0, .25); }
+.gchip .mini.b { background: radial-gradient(circle at 35% 30%, #ffd9e6, #ff8fb4); } .gchip .mini.w { background: radial-gradient(circle at 35% 30%, #fff, #d8e2f2); }
+.gchip b { flex: 1; text-align: left; }
+.gchip span { font-weight: 900; font-size: 20px; font-variant-numeric: tabular-nums; color: var(--accent); }
+.gchip.turn { box-shadow: 0 0 0 3px var(--accent) inset, 0 8px 18px -10px var(--shadow); transform: translateY(-1px); }
+.gmid { flex: 0 0 auto; text-align: center; min-width: 74px; font-size: 12px; font-weight: 900; color: var(--sub); }
+.gmid .gnext { display: block; width: 38px; height: 38px; object-fit: contain; margin: 0 auto; }
+#game-tally, #oth-tally { text-align: center; font-size: 12px; font-weight: 700; color: var(--sub); min-height: 18px; padding-top: 2px; }
+#game-field { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 4px 8px; }
+#game-canvas { touch-action: none; border-radius: 20px; background: var(--glass); box-shadow: 0 0 0 4px #fff, 0 14px 30px -14px var(--shadow); cursor: pointer; }
+#game-evo { display: flex; gap: 2px; align-items: center; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); }
+#game-evo img { flex: 1; min-width: 0; height: 30px; object-fit: contain; }
+.gmsg { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: rgba(255, 255, 255, .55); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); border-radius: 20px; animation: fade .25s; }
+.gcard { width: min(320px, 100%); text-align: center; padding: 24px 20px 20px; border-radius: 30px; background: var(--panel); box-shadow: 0 20px 44px -18px var(--shadow), 0 0 0 1px var(--line); }
+.gcard h2 { margin: 0 0 8px; font-size: 24px; font-weight: 900; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gcard p { margin: 0 0 6px; color: var(--sub); font-weight: 700; white-space: pre-line; }
+#oth-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 6px 10px 20px; }
+#oth-board { display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); gap: 2px; padding: 6px; border-radius: 22px; background: linear-gradient(135deg, #f7b6cb, #f3a3bd);
+  width: min(94vw, calc(100dvh - 250px), 560px); aspect-ratio: 1; box-shadow: 0 16px 32px -16px var(--shadow); }
+.oc { position: relative; border-radius: 8px; background: #fff7f9; padding: 0; }
+.oc:nth-child(16n + 1), .oc:nth-child(16n + 3), .oc:nth-child(16n + 5), .oc:nth-child(16n + 7), .oc:nth-child(16n + 10), .oc:nth-child(16n + 12), .oc:nth-child(16n + 14), .oc:nth-child(16n + 16) { background: #ffeef3; }
+.oc.hint::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgba(255, 110, 150, .5); animation: pulse 1.4s ease-in-out infinite; }
+.oc.last { box-shadow: inset 0 0 0 3px #ffbe3d; }
+.disc { position: absolute; inset: 7%; border-radius: 50%; display: grid; place-items: center; box-shadow: 0 3px 6px -2px rgba(0, 0, 0, .3), inset 0 -3px 5px rgba(0, 0, 0, .06); }
+.disc img { width: 82%; height: 82%; object-fit: contain; pointer-events: none; }
+.disc.b { background: radial-gradient(circle at 35% 30%, #ffd9e6, #ff8fb4); }
+.disc.w { background: radial-gradient(circle at 35% 30%, #fff, #d8e2f2); }
+.disc.put { animation: dput .28s cubic-bezier(.2, 1.5, .4, 1); }
+.disc.flip { animation: dflip .55s ease-in-out; }
+@keyframes dput { from { transform: scale(.2); opacity: 0; } }
+@keyframes dflip { 50% { transform: rotateY(90deg) scale(1.1); } }
+
 /* ============ アイコン ============ */
 .av { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex-shrink: 0; align-self: flex-end; background: var(--soft); box-shadow: 0 0 0 2px #fff, 0 4px 10px -4px var(--shadow); }
 .av.st { object-fit: contain; padding: 3px; }
@@ -433,6 +470,8 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
 
 <dialog id="menu">
   <h2>せってい</h2>
+  <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ふたりで交互に</small></button>
+  <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ふたりで交互に打つ対戦</small></button>
   <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
@@ -453,6 +492,37 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   <div id="album-body"><div class="agrid" id="album-home"></div><div class="pgrid" id="album-photos" hidden></div></div>
   <div id="album-bar" hidden></div>
   <input type="file" id="album-file" accept="image/*" multiple hidden>
+</div>
+<div id="game" hidden>
+  <div class="ahead">
+    <button class="ibtn" id="game-back" aria-label="もどる"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="atitle">はむはむ合体ゲーム</div>
+    <button class="tbtn" id="game-restart">やりなおし</button>
+  </div>
+  <div class="gbar">
+    <div class="gchip" id="game-me"><b id="game-me-name"></b><span id="game-me-score">0</span></div>
+    <div class="gmid"><img class="gnext" id="game-next" alt=""><span id="game-turn"></span></div>
+    <div class="gchip" id="game-you"><b id="game-you-name"></b><span id="game-you-score">0</span></div>
+  </div>
+  <div id="game-tally"></div>
+  <div id="game-field"><canvas id="game-canvas"></canvas>
+    <div class="gmsg" id="game-msg" hidden><div class="gcard"><h2 id="game-msg-title"></h2><p id="game-msg-text"></p><button class="primary" id="game-act" type="button"></button></div></div></div>
+  <div id="game-evo" aria-hidden="true"></div>
+</div>
+<div id="oth" hidden>
+  <div class="ahead">
+    <button class="ibtn" id="oth-back" aria-label="もどる"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="atitle">はむはむオセロ</div>
+    <button class="tbtn" id="oth-restart">やりなおし</button>
+  </div>
+  <div class="gbar">
+    <div class="gchip" id="oth-b"><i class="mini b"></i><b id="oth-b-name"></b><span id="oth-b-count">2</span></div>
+    <div class="gmid"><span id="oth-turn"></span></div>
+    <div class="gchip" id="oth-w"><i class="mini w"></i><b id="oth-w-name"></b><span id="oth-w-count">2</span></div>
+  </div>
+  <div id="oth-tally"></div>
+  <div id="oth-wrap"><div id="oth-board"></div>
+    <div class="gmsg" id="oth-msg" hidden><div class="gcard"><h2 id="oth-msg-title"></h2><p id="oth-msg-text"></p><button class="primary" id="oth-act" type="button"></button></div></div></div>
 </div>
 <dialog id="avatar-dlg">
   <h2>アイコンをえらぶ</h2>
@@ -501,6 +571,8 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
 
 <script type="module">
 import { toHamu, daysTogether, specialDay, SAMPLE_DAYS } from "/hamu.js";
+import { createGameUI } from "/game.js";
+import { createOthelloUI } from "/othello.js";
 
 const $ = (id) => document.getElementById(id);
 const IMG_STICKERS = ["daisuki", "bunny", "surprised", "bunnyback", "bee", "hug", "sleep", "sushi", "sandwich", "onigiri", "doctor", "bus"];
@@ -869,7 +941,7 @@ function startChat() {
       $("grid-img").hidden = t.dataset.tab !== "img"; $("grid-emo").hidden = t.dataset.tab !== "emo";
     });
   }
-  buildDance(); buildAvatarPicker();
+  buildDance(); buildAvatarPicker(); initGames();
   connect();
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js")
@@ -898,6 +970,15 @@ function buildDance() {
     box.append(im);
   }
 }
+// ---- ふたりであそぶ（交互に遊ぶ。状態はサーバーが持つ） ----
+const gameCtx = () => ({ meId, partnerId: partnerId(), nameOf: (id) => roomMembers.find((m) => m.id === id)?.name ?? "" });
+const wsSend = (msg) => ws?.readyState === 1 ? ws.send(JSON.stringify(msg)) : toast("つながってないはむ…");
+let gameUI = null, othUI = null, tally = {};
+function initGames() {
+  gameUI = createGameUI({ stickerSrc, buzz, send: wsSend, ctxInfo: gameCtx });
+  othUI = createOthelloUI({ stickerSrc, buzz, send: wsSend, ctxInfo: gameCtx });
+}
+function openGame(ui) { if (!partnerId()) return toast("相手が来てから遊べるはむ"); $("menu").close(); ui.open(); }
 // ---- アイコン ----
 function avatarOf(id) {
   const a = roomMembers.find((m) => m.id === id)?.avatar ?? "";
@@ -957,6 +1038,7 @@ function handle(d) {
   if (d.t === "init") {
     meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary;
     roomMembers = d.members ?? []; birthdays = d.birthdays ?? {};
+    tally = d.tally ?? {}; gameUI?.setState(d.games?.suika ?? null, tally); othUI?.setState(d.games?.othello ?? null, tally);
     const first = !handle.started; handle.started = true;
     messages.clear();
     for (const m of d.messages) messages.set(m.id, m);
@@ -972,6 +1054,15 @@ function handle(d) {
     if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
     if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); render(false); }
+  } else if (d.t === "game") {
+    tally = d.tally ?? tally;
+    const ui = d.g === "suika" ? gameUI : othUI, label = d.g === "suika" ? "合体ゲーム" : "オセロ";
+    const had = ui.isOpen();
+    ui.setState(d.state, tally);
+    if (!had && d.state && !d.state.over) {          // 画面を開いていないときは、番がまわってきたことをお知らせ
+      const mine = d.g === "suika" ? d.state.drops.length > 0 && d.state.drops[d.state.drops.length - 1].by !== meId : d.state.turn === (d.state.black === meId ? "b" : "w");
+      if (mine) { toast(`${label}：あなたのばんはむ🎮`); buzz(40); }
+    }
   } else if (d.t === "avatar") {
     const m = roomMembers.find((x) => x.id === d.id); if (m) m.avatar = d.avatar;
     refreshAvatars();
@@ -1357,6 +1448,8 @@ text.addEventListener("focus", () => { $("stickers").hidden = true; $("sticker-b
 $("menu-btn").addEventListener("click", () => $("menu").showModal());
 $("menu-close").addEventListener("click", () => $("menu").close());
 $("invite-btn").addEventListener("click", () => copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！あの人に送ってね"));
+$("game-btn").addEventListener("click", () => openGame(gameUI));
+$("oth-btn").addEventListener("click", () => openGame(othUI));
 $("avatar-btn").addEventListener("click", () => { $("menu").close(); $("avatar-dlg").showModal(); });
 $("avatar-close").addEventListener("click", () => $("avatar-dlg").close());
 $("avatar-photo").addEventListener("click", () => $("avatar-file").click());
