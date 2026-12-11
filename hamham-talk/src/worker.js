@@ -67,6 +67,8 @@ export class Room extends DurableObject {
       CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS subs (endpoint TEXT PRIMARY KEY, member INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data BLOB NOT NULL, ts INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, ts INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS album_items (album INTEGER NOT NULL, image TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (album, image));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, member INTEGER NOT NULL, ts INTEGER NOT NULL);
     `);
     // ログイン制にする前に作られたおへや用の列追加（すでにあれば何もしない）
@@ -206,6 +208,9 @@ export class Room extends DurableObject {
       });
     }
 
+    // ---- ハムハムアルバム（ふたりで作る共有アルバム。ぜんぶ = これまでの写真すべて）----
+    if (path === "/api/albums" || path.startsWith("/api/albums/")) return this.albumApi(request, path, me);
+
     if (path === "/api/logout" && request.method === "POST") {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
       return json({ ok: true });
@@ -240,6 +245,74 @@ export class Room extends DurableObject {
     }
 
     return json({ error: "not found" }, 404);
+  }
+
+  albumApi(request, path, me) {
+    const parts = path.split("/").slice(3); // ["12", "add"] など
+    const [idPart, action] = parts;
+    const cleanName = (v) => String(v ?? "").trim().slice(0, 30);
+    const idsOf = (b) => (Array.isArray(b?.images) ? b.images : []).filter((i) => /^[0-9a-f]{32}$/.test(i)).slice(0, 200);
+    const done = (extra = {}) => { this.broadcast({ t: "album" }); return json({ ok: true, ...extra }); };
+    const exec = (q, ...a) => this.sql.exec(q, ...a).toArray();
+    const run = async () => {
+      if (!idPart) {
+        if (request.method === "GET") {
+          const albums = exec(`SELECT a.id, a.name, COUNT(i.image) AS count,
+              (SELECT image FROM album_items WHERE album = a.id ORDER BY ts DESC LIMIT 1) AS cover
+            FROM albums a LEFT JOIN album_items i ON i.album = a.id GROUP BY a.id ORDER BY a.id`);
+          const all = exec("SELECT id FROM images ORDER BY ts DESC");
+          return json({ albums, all: { count: all.length, cover: all[0]?.id ?? null, covers: all.slice(0, 4).map((r) => r.id) } });
+        }
+        if (request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const name = cleanName(body.name);
+          if (!name) return json({ error: "アルバムの名前をいれてね" }, 400);
+          if (exec("SELECT COUNT(*) AS n FROM albums")[0].n >= 100) return json({ error: "アルバムが多すぎるはむ" }, 400);
+          const { id } = this.sql.exec("INSERT INTO albums (name, ts) VALUES (?, ?) RETURNING id", name, Date.now()).one();
+          const ids = idsOf(body);
+          for (const img of ids) if (exec("SELECT 1 FROM images WHERE id = ?", img).length) this.sql.exec("INSERT OR IGNORE INTO album_items VALUES (?, ?, ?)", id, img, Date.now());
+          return done({ id });
+        }
+        return json({ error: "method" }, 405);
+      }
+      if (idPart === "all" && !action && request.method === "GET") {
+        return json({ name: "ぜんぶ", items: exec("SELECT id FROM images ORDER BY ts DESC LIMIT 1000").map((r) => r.id) });
+      }
+      const id = Number(idPart);
+      const album = exec("SELECT id, name FROM albums WHERE id = ?", id)[0];
+      if (!album) return json({ error: "not found" }, 404);
+      if (!action && request.method === "GET") {
+        return json({ name: album.name, items: exec("SELECT image FROM album_items WHERE album = ? ORDER BY ts DESC", id).map((r) => r.image) });
+      }
+      if (!action && request.method === "DELETE") {   // アルバムを消しても、写真そのものは残る
+        this.sql.exec("DELETE FROM album_items WHERE album = ?", id);
+        this.sql.exec("DELETE FROM albums WHERE id = ?", id);
+        return done();
+      }
+      const body = await request.json().catch(() => ({}));
+      if (!action && request.method === "POST") {      // 名前を変える
+        const name = cleanName(body.name);
+        if (!name) return json({ error: "アルバムの名前をいれてね" }, 400);
+        this.sql.exec("UPDATE albums SET name = ? WHERE id = ?", name, id);
+        return done();
+      }
+      if (action === "add" && request.method === "POST") {
+        let n = 0;
+        for (const img of idsOf(body)) {
+          if (!exec("SELECT 1 FROM images WHERE id = ?", img).length) continue;
+          if (exec("SELECT 1 FROM album_items WHERE album = ? AND image = ?", id, img).length) continue;
+          this.sql.exec("INSERT INTO album_items VALUES (?, ?, ?)", id, img, Date.now());
+          n++;
+        }
+        return done({ added: n });
+      }
+      if (action === "remove" && request.method === "POST") {
+        for (const img of idsOf(body)) this.sql.exec("DELETE FROM album_items WHERE album = ? AND image = ?", id, img);
+        return done();
+      }
+      return json({ error: "not found" }, 404);
+    };
+    return run();
   }
 
   initPayload(meId) {

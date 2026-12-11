@@ -163,8 +163,7 @@ header .days.hot {
 /* 背景で踊るスタンプたち */
 #dance { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #dance img { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: auto; opacity: var(--op, .3);
-  transform-origin: 50% 100%; will-change: transform; animation: var(--a) var(--t) ease-in-out var(--d) infinite;
-  filter: drop-shadow(0 4px 6px hsl(var(--h) 50% 40% / .25)); }
+  transform-origin: 50% 100%; will-change: transform; animation: var(--a) var(--t) ease-in-out var(--d) infinite; }   /* 影(filter)は動くたびに再計算されて重いので付けない */
 @keyframes hop { 0%, 100% { transform: translateY(0) scale(1, 1) rotate(-4deg); } 12% { transform: translateY(0) scale(1.08, .88) rotate(-4deg); }
   35% { transform: translateY(-26px) scale(.95, 1.06) rotate(5deg); } 58% { transform: translateY(0) scale(1.08, .9) rotate(-2deg); } 72% { transform: translateY(-9px) rotate(3deg); } }
 @keyframes sway { 0%, 100% { transform: rotate(-11deg) translateX(-6px); } 50% { transform: rotate(11deg) translateX(6px); } }
@@ -290,6 +289,47 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
 .sp-card p { margin: 0 0 8px; color: var(--sub); font-weight: 700; }
 #burst { position: fixed; inset: 0; z-index: 20; }
 
+/* ============ ハムハムアルバム ============ */
+#album { position: fixed; inset: 0; z-index: 34; display: flex; flex-direction: column; max-width: 720px; margin: 0 auto;
+  background: var(--bg-art), var(--bg); animation: fade .2s; }
+.ahead { display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 6px; padding-top: calc(8px + env(safe-area-inset-top));
+  background: var(--glass); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); border-bottom: 1px solid var(--line); }
+.ahead .atitle { flex: 1; min-width: 0; font-weight: 900; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.ahead .tbtn { padding: 9px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; color: var(--accent); background: var(--soft); }
+.ahead .tbtn.on { color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#album-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 110px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.agrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.acard { text-align: left; border-radius: 24px; padding: 8px 8px 12px; background: var(--panel); box-shadow: 0 10px 22px -14px var(--shadow), 0 0 0 1px var(--line); transition: transform .15s; }
+.acard:active { transform: scale(.97); }
+.acard .cov { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; aspect-ratio: 1; border-radius: 17px; overflow: hidden; background: var(--soft); }
+.acard .cov.one { grid-template-columns: 1fr; }
+.acard .cov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.acard .cov .ph { display: grid; place-items: center; font-size: 44px; grid-column: 1 / -1; }
+.acard b { display: block; margin: 9px 6px 0; font-weight: 900; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acard small { display: block; margin: 0 6px; color: var(--sub); font-weight: 700; font-size: 12px; }
+.acard.new { display: grid; place-items: center; text-align: center; min-height: 180px; color: var(--accent); background: var(--soft); box-shadow: 0 0 0 2px var(--line) inset; font-weight: 900; }
+.acard.new span { display: block; font-size: 42px; line-height: 1.1; }
+.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.pcell { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--soft); padding: 0; }
+.pcell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pcell .chk { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid #fff; background: rgba(0, 0, 0, .25); display: none; place-items: center; color: #fff; font-weight: 900; }
+.selecting .pcell .chk { display: grid; }
+.pcell.sel img { transform: scale(.86); border-radius: 10px; transition: transform .15s; }
+.pcell.sel .chk { background: var(--accent); }
+.aempty { text-align: center; color: var(--sub); font-weight: 700; padding: 48px 12px; }
+.aempty img { display: block; width: 130px; margin: 0 auto 8px; filter: drop-shadow(0 8px 14px var(--shadow)); }
+#album-bar { position: absolute; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 8px; padding: 10px; border-radius: 26px;
+  background: var(--panel); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 14px 34px -12px var(--shadow), 0 0 0 1px var(--line); animation: sheet .24s; }
+#album-bar button { flex: 1; padding: 13px 8px; border-radius: 18px; font-weight: 900; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#album-bar button.sub { color: var(--sub); background: var(--soft); }
+#album-bar button:disabled { opacity: .4; }
+#picker .row2 { display: flex; gap: 8px; margin-top: 12px; }
+#picker input[type=text] { flex: 1; min-width: 0; font: inherit; color: var(--ink); padding: 11px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--field); }
+#picker .row2 button { padding: 0 16px; border-radius: 14px; font-weight: 900; color: #fff; background: linear-gradient(135deg, var(--mine1), var(--mine2)); }
+#viewer .vbtn { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); color: #fff; font-size: 15px; font-weight: 900; padding: 12px 22px; border-radius: 999px; background: rgba(255, 255, 255, .22); backdrop-filter: blur(8px); }
+#viewer .nav { position: absolute; top: 50%; width: 48px; height: 64px; margin-top: -32px; color: #fff; font-size: 34px; font-weight: 900; background: rgba(255, 255, 255, .16); border-radius: 18px; }
+#viewer .nav.prev { left: 8px; } #viewer .nav.next { right: 8px; }
+
 /* ============ 電話 ============ */
 #call { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   padding: calc(60px + env(safe-area-inset-top)) 24px calc(44px + env(safe-area-inset-bottom)); text-align: center; color: #fff;
@@ -346,6 +386,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
       <div class="name" id="partner">ハムハムトーク</div>
       <div class="days" id="days"></div>
     </div>
+    <button class="ibtn" id="album-btn" aria-label="アルバム"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.7"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 16"/></svg></button>
     <button class="ibtn" id="call-btn" aria-label="電話をかける" hidden><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></button>
     <button class="ibtn" id="menu-btn" aria-label="メニュー"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
   </header>
@@ -365,7 +406,7 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   </div>
   <form id="composer">
     <button type="button" class="ibtn" id="photo-btn" aria-label="写真"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
-    <input type="file" id="photo" accept="image/*" hidden>
+    <input type="file" id="photo" accept="image/*" multiple hidden>
     <button type="button" class="ibtn" id="sticker-btn" aria-label="スタンプ"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.3 14c.9 1.6 2.1 2.4 3.7 2.4s2.8-.8 3.7-2.4"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
     <div class="field">
       <textarea id="text" rows="1" placeholder="メッセージ" enterkeyhint="send"></textarea>
@@ -384,6 +425,24 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   <div id="bdays"></div>
   <label>🎨 節目の日のテーマをのぞく<select id="preview-day"><option value="">ふつうの日</option></select></label>
   <button class="close" id="menu-close">とじる</button>
+</dialog>
+<div id="album" hidden>
+  <div class="ahead">
+    <button class="ibtn" id="album-back" aria-label="もどる"><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.6"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="atitle" id="album-title">ハムハムアルバム</div>
+    <button class="tbtn" id="album-more" hidden>⋯</button>
+    <button class="tbtn" id="album-select" hidden>えらぶ</button>
+    <button class="tbtn" id="album-add">＋</button>
+  </div>
+  <div id="album-body"><div class="agrid" id="album-home"></div><div class="pgrid" id="album-photos" hidden></div></div>
+  <div id="album-bar" hidden></div>
+  <input type="file" id="album-file" accept="image/*" multiple hidden>
+</div>
+<dialog id="picker">
+  <h2 id="picker-title"></h2>
+  <div id="picker-list"></div>
+  <div class="row2" id="picker-new" hidden><input type="text" id="picker-name" maxlength="30" placeholder="あたらしいアルバムの名前"><button id="picker-make" type="button">つくる</button></div>
+  <button class="close" id="picker-close" type="button">とじる</button>
 </dialog>
 <div id="call" hidden>
   <div class="who">
@@ -407,7 +466,9 @@ dialog .close { margin-top: 18px; width: 100%; padding: 13px; border-radius: 18p
   </div>
 </div>
 <div id="burst" class="fx once up" hidden></div>
-<div id="viewer" hidden><a id="viewer-close" href="#">✕ とじる</a><img alt=""></div>
+<div id="viewer" hidden><a id="viewer-close" href="#">✕ とじる</a><img alt="">
+  <button class="nav prev" id="viewer-prev" type="button" aria-label="まえ" hidden>‹</button><button class="nav next" id="viewer-next" type="button" aria-label="つぎ" hidden>›</button>
+  <button class="vbtn" id="viewer-save" type="button" hidden>🖼 アルバムに入れる</button></div>
 <div id="toast"></div>
 
 <script type="module">
@@ -814,6 +875,8 @@ function handle(d) {
     if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
     if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); render(false); }
+  } else if (d.t === "album") {
+    albumChanged();
   } else if (d.t === "rtc") {
     handleRtc(d);
   } else if (d.t === "partner") {
@@ -846,7 +909,8 @@ function buildRow(m) {
     const im = document.createElement("img"); im.className = "photo"; im.alt = "写真"; im.loading = "lazy";
     im.src = m.preview ?? `/api/img/${id}?token=${encodeURIComponent(token)}`;
     if (w && h) im.style.aspectRatio = `${w} / ${h}`; // 読みこみ前から高さが決まるので、スクロール中にずれない
-    im.addEventListener("click", () => openViewer(im.src));
+    // 送信中の行を引き継いだあとも、本物の写真 ID を使えるように、クリック時に読む
+    im.addEventListener("click", () => { const cur = im.dataset.id; openViewer(im.src, IMG_ID.test(cur) ? [cur] : null); });
     body.append(im);
   } else if (m.kind === "sticker" && /^img:[a-z]{2,16}$/.test(m.body)) {
     const name = m.body.slice(4);
@@ -872,6 +936,7 @@ function updateRow(row, m, cont, tail) {
   row.classList.toggle("cont", cont);
   row.classList.toggle("tail", tail);
   const text = (m.sender === meId && m.id && m.id <= partnerRead ? "既読<br>" : "") + (m.id ? fmtTime(m.ts) : "送信中");
+  if (m.kind === "image") { const im = row.querySelector("img.photo"); if (im) im.dataset.id = m.body.split("|")[0]; }
   const meta = row.lastChild;
   if (meta._t !== text) { meta.innerHTML = text; meta._t = text; }
 }
@@ -1023,8 +1088,160 @@ $("photo").addEventListener("change", async (e) => {
   for (const f of e.target.files) await sendPhoto(f);
   e.target.value = "";
 });
-function openViewer(src) { $("viewer").querySelector("img").src = src; $("viewer").hidden = false; }
+// 写真ビューア（ids を渡すと、まえ・つぎで見られる。アルバムにも入れられる）
+const IMG_ID = /^[0-9a-f]{32}$/;
+const imgUrl = (id) => `/api/img/${id}?token=${encodeURIComponent(token)}`;
+let viewerList = [], viewerIdx = 0;
+function showViewerAt(i) {
+  viewerIdx = Math.max(0, Math.min(viewerList.length - 1, i));
+  const id = viewerList[viewerIdx];
+  $("viewer").querySelector("img").src = IMG_ID.test(id) ? imgUrl(id) : id;
+  $("viewer-prev").hidden = viewerIdx <= 0; $("viewer-next").hidden = viewerIdx >= viewerList.length - 1;
+  $("viewer-save").hidden = !IMG_ID.test(id);
+}
+function openViewer(src, ids, idx = 0) {
+  viewerList = ids?.length ? ids : [src]; showViewerAt(ids?.length ? idx : 0);
+  $("viewer").hidden = false;
+}
 $("viewer").addEventListener("click", (e) => { if (e.target.id !== "viewer-close" || e.preventDefault() === undefined) $("viewer").hidden = true; });
+for (const [id, d] of [["viewer-prev", -1], ["viewer-next", 1]]) $(id).addEventListener("click", (e) => { e.stopPropagation(); showViewerAt(viewerIdx + d); });
+$("viewer-save").addEventListener("click", (e) => { e.stopPropagation(); chooseAlbum([viewerList[viewerIdx]]); });
+{ let x0 = null;   // 左右になぞって、つぎの写真へ
+  $("viewer").addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  $("viewer").addEventListener("touchend", (e) => { if (x0 === null || viewerList.length < 2) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 60) showViewerAt(viewerIdx + (dx < 0 ? 1 : -1)); }, { passive: true }); }
+
+// ---- ハムハムアルバム ----
+const A = { view: "home", id: null, name: "", items: [], selecting: false, sel: new Set(), target: null, loading: 0 };
+const aEl = $("album");
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const thumb = (id) => { const i = mk("img"); i.src = imgUrl(id); i.alt = ""; i.loading = "lazy"; i.decoding = "async"; return i; };
+const albumApi = (path, method = "GET", body) => api(`/api/albums${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+
+async function albumHome() {
+  A.view = "home"; A.id = null; A.selecting = false; A.sel.clear(); A.target = null;
+  const data = await albumApi("");
+  if (!data.ok) return toast("アルバムが開けなかったはむ");
+  const box = $("album-home"); box.replaceChildren();
+  const card = (title, count, covers, onclick) => {
+    const b = mk("button", "acard"); b.type = "button";
+    const shown = covers.length >= 4 ? covers.slice(0, 4) : covers.slice(0, 1);   // 4枚そろったら 2×2 のコラージュ
+    const cov = mk("div", "cov" + (shown.length < 2 ? " one" : ""));
+    if (!shown.length) cov.append(mk("div", "ph", "🐹")); else for (const c of shown) cov.append(thumb(c));
+    b.append(cov, mk("b", "", title), mk("small", "", `${count}まい`));
+    b.addEventListener("click", onclick); return b;
+  };
+  box.append(card("💕 ぜんぶ", data.all.count, data.all.covers, () => albumPhotos("all", "ぜんぶ")));
+  for (const a of data.albums) box.append(card(a.name, a.count, a.cover ? [a.cover] : [], () => albumPhotos(a.id, a.name)));
+  const n = mk("button", "acard new"); n.type = "button"; n.innerHTML = "<div><span>＋</span>あたらしい<br>アルバム</div>";
+  n.addEventListener("click", newAlbum); box.append(n);
+  $("album-home").hidden = false; $("album-photos").hidden = true; $("album-bar").hidden = true;
+  $("album-title").textContent = "ハムハムアルバム";
+  $("album-more").hidden = true; $("album-select").hidden = true; $("album-add").hidden = false; $("album-add").textContent = "＋";
+  aEl.classList.remove("selecting");
+}
+async function albumPhotos(id, name) {
+  A.view = "photos"; A.id = id; A.name = name;
+  const data = await albumApi(`/${id}`);
+  if (!data.ok) return albumHome();
+  A.items = data.items; A.name = data.name;
+  renderPhotos();
+}
+function renderPhotos() {
+  const grid = $("album-photos"); grid.replaceChildren();
+  if (!A.items.length) {
+    const e = mk("div", "aempty"); const im = mk("img"); im.src = stickerSrc("sleep"); im.alt = "";
+    e.append(im, document.createTextNode(A.id === "all" ? "写真を送ると、ここにたまるはむ🐹" : "まだ空っぽはむ。＋でしゃしんを入れてね📷")); grid.append(e);
+  }
+  A.items.forEach((id, i) => {
+    const c = mk("button", "pcell" + (A.sel.has(id) ? " sel" : "")); c.type = "button";
+    c.append(thumb(id), mk("span", "chk", "✓"));
+    c.addEventListener("click", () => {
+      if (!A.selecting) return openViewer(null, A.items, i);
+      A.sel.has(id) ? A.sel.delete(id) : A.sel.add(id);
+      c.classList.toggle("sel", A.sel.has(id)); renderBar();
+    });
+    grid.append(c);
+  });
+  $("album-title").textContent = A.target != null ? "しゃしんをえらぶ" : A.name;
+  $("album-home").hidden = true; grid.hidden = false;
+  $("album-more").hidden = A.id === "all" || A.selecting; $("album-select").hidden = !A.items.length;
+  $("album-select").textContent = A.selecting ? "やめる" : "えらぶ"; $("album-select").classList.toggle("on", A.selecting);
+  $("album-add").hidden = A.selecting; $("album-add").textContent = "＋";
+  aEl.classList.toggle("selecting", A.selecting);
+  renderBar();
+}
+function renderBar() {
+  const bar = $("album-bar"); bar.replaceChildren(); bar.hidden = !A.selecting;
+  if (!A.selecting) return;
+  const n = A.sel.size, btn = (text, fn, sub) => { const b = mk("button", sub ? "sub" : "", text); b.type = "button"; b.disabled = !n; b.addEventListener("click", fn); bar.append(b); };
+  if (A.target != null) btn(`${n}まいを入れる`, async () => { await albumApi(`/${A.target}/add`, "POST", { images: [...A.sel] }); toast("アルバムに入れたはむ💕"); const t = A.target; endSelect(); albumPhotos(t, ""); });
+  else {
+    btn(`${n}まいをアルバムに入れる`, () => chooseAlbum([...A.sel], endSelect));
+    if (A.id !== "all") btn("このアルバムからはずす", async () => { await albumApi(`/${A.id}/remove`, "POST", { images: [...A.sel] }); toast("はずしたはむ（写真は「ぜんぶ」に残るよ）"); endSelect(); albumPhotos(A.id, A.name); }, true);
+  }
+}
+function endSelect() { A.selecting = false; A.sel.clear(); A.target = null; if (A.view === "photos") renderPhotos(); }
+
+// 小さな選択ダイアログ（アルバムをえらぶ／名前をつける／メニュー）
+function pick(title, items, { create } = {}) {
+  $("picker-title").textContent = title;
+  const list = $("picker-list"); list.replaceChildren();
+  for (const [label, sub, fn] of items) {
+    const b = mk("button", "item", label); b.type = "button"; if (sub) b.append(mk("small", "", sub));
+    b.addEventListener("click", () => { $("picker").close(); fn(); }); list.append(b);
+  }
+  $("picker-new").hidden = !create; $("picker-name").value = "";
+  $("picker-make").onclick = () => { const name = $("picker-name").value.trim(); if (!name) return; $("picker").close(); create(name); };
+  $("picker").showModal();
+}
+async function chooseAlbum(ids, done) {
+  const data = await albumApi("");
+  const add = async (id) => { const r = await albumApi(`/${id}/add`, "POST", { images: ids }); toast(r.ok ? `アルバムに入れたはむ💕（${r.added}まい）` : r.error); done?.(); if (A.view === "photos") albumPhotos(A.id, A.name); };
+  pick("どのアルバムに入れる？", data.albums.map((a) => [a.name, `${a.count}まい`, () => add(a.id)]), {
+    create: async (name) => { const r = await albumApi("", "POST", { name, images: ids }); toast(r.ok ? `「${name}」を作ったはむ💕` : r.error); done?.(); if (!aEl.hidden) A.view === "home" ? albumHome() : albumPhotos(A.id, A.name); },
+  });
+}
+function newAlbum() {
+  pick("あたらしいアルバム", [], { create: async (name) => { const r = await albumApi("", "POST", { name }); if (!r.ok) return toast(r.error); albumPhotos(r.id, name); } });
+}
+async function uploadToAlbum(files) {
+  let ok = 0, ids = [];
+  toast("アップロード中はむ…");
+  for (const f of files) {
+    try {
+      const { blob } = await toJpeg(f);
+      const res = await fetch("/api/upload", { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
+      const d = await res.json(); if (!res.ok) throw new Error(d.error);
+      ids.push(d.id); ok++;
+    } catch {}
+  }
+  if (typeof A.id === "number" && ids.length) await albumApi(`/${A.id}/add`, "POST", { images: ids });
+  toast(ok ? `${ok}まい入れたはむ📷` : "写真を入れられなかったはむ…");
+  A.view === "photos" ? albumPhotos(A.id, A.name) : albumHome();
+}
+$("album-btn").addEventListener("click", () => { aEl.hidden = false; albumHome(); });
+$("album-back").addEventListener("click", () => {
+  if (A.selecting) return endSelect();
+  A.view === "photos" ? albumHome() : (aEl.hidden = true);
+});
+$("album-select").addEventListener("click", () => { A.selecting = !A.selecting; A.sel.clear(); A.target = null; renderPhotos(); });
+$("album-file").addEventListener("change", async (e) => { const files = [...e.target.files]; e.target.value = ""; if (files.length) await uploadToAlbum(files); });
+$("album-add").addEventListener("click", () => {
+  if (A.view === "home") return newAlbum();
+  const fromDevice = ["📷 この端末の写真を入れる", "アルバムから直接アップロード", () => $("album-file").click()];
+  if (A.id === "all") return $("album-file").click();
+  pick(`「${A.name}」に入れる`, [fromDevice, ["🖼 ぜんぶの写真からえらぶ", "チャットで送った写真など", async () => {
+    const t = A.id; const data = await albumApi("/all"); A.view = "photos"; A.id = "all"; A.items = data.items; A.target = t; A.selecting = true; A.sel.clear(); renderPhotos();
+  }]]);
+});
+$("album-more").addEventListener("click", () => pick(`「${A.name}」`, [
+  ["✏️ 名前を変える", "", () => { pick("あたらしい名前", [], { create: async (name) => { const r = await albumApi(`/${A.id}`, "POST", { name }); r.ok ? albumPhotos(A.id, name) : toast(r.error); } }); }],
+  ["🗑 アルバムを消す", "写真そのものは「ぜんぶ」に残るはむ", async () => { if (confirm(`「${A.name}」を消すはむ？（写真は残ります）`)) { await albumApi(`/${A.id}`, "DELETE"); albumHome(); } }],
+]));
+$("picker-close").addEventListener("click", () => $("picker").close());
+$("picker-name").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); $("picker-make").click(); } });
+let albumTimer = null;   // ふたりのどちらかが変えたら、開いている画面も新しくする
+function albumChanged() { if (aEl.hidden || A.selecting) return; clearTimeout(albumTimer); albumTimer = setTimeout(() => (A.view === "home" ? albumHome() : albumPhotos(A.id, A.name)), 300); }
 
 $("sticker-btn").addEventListener("click", () => {
   const atBottom = nearBottom();
