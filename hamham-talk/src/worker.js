@@ -20,7 +20,7 @@ const MAX_SDP = 20000;
 const STUN = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 
 const MIN_PASSWORD = 6;
-const GROUP_MAX = 8; // ハムハムトークグループにしたときの人数の上限
+const GROUP_MAX = 8; // ハムハムトークグループの人数の上限
 const MAX_FAILS = 5; // これ以上まちがえると、しばらくログインできなくなる
 
 /** パスワードは PBKDF2 でハッシュ化して保存する（"salt:hash"） */
@@ -42,13 +42,20 @@ const validPassword = (p) => typeof p === "string" && p.length >= MIN_PASSWORD &
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // 世界にひとつだけの「ふたりのおへや」
-    const room = env.ROOM.get(env.ROOM.idFromName("room"));
-    if (url.pathname.startsWith("/api/")) return room.fetch(request);
+    // 「ふたりのおへや」はひとつだけ。グループは、ほかのおへやとは会話も写真も別（g- ではじまる名前ごとに別の部屋）
+    const rid = url.searchParams.get("room") ?? "";
+    const isGroupRoom = /^g-[0-9a-f]{16}$/.test(rid);
+    const room = env.ROOM.get(env.ROOM.idFromName(isGroupRoom ? rid : "room"));
+    const toRoom = (req) => {
+      if (!isGroupRoom) return room.fetch(req);
+      const h = new Headers(req.headers); h.set("x-room-kind", "group");
+      return room.fetch(new Request(req, { headers: h }));
+    };
+    if (url.pathname.startsWith("/api/")) return toRoom(request);
 
     if (url.pathname.startsWith("/stickers/")) {
       const token = url.searchParams.get("token") ?? "";
-      const who = await room.fetch(new Request(`${url.origin}/api/state?token=${encodeURIComponent(token)}`)).then((r) => r.json());
+      const who = await toRoom(new Request(`${url.origin}/api/state?token=${encodeURIComponent(token)}`)).then((r) => r.json());
       if (!who.me) return json({ error: "unauthorized" }, 401);
       const res = await env.ASSETS.fetch(new Request(`${url.origin}${url.pathname}`));
       const out = new Response(res.body, res);
@@ -94,7 +101,7 @@ export class Room extends DurableObject {
     return this.sql.exec("SELECT id, name, read_id, avatar FROM members ORDER BY id").toArray();
   }
   /** グループにすると、ふたり以外も招待リンクから入れる（ふだんはふたりだけ） */
-  isGroup() { return this.env?.ROOM_MODE === "group" || this.get("group") === "1"; }
+  isGroup() { return this.get("group") === "1"; }
   cap() { return this.isGroup() ? GROUP_MAX : 2; }
   /** この端末用のログイン状態（セッション）を作る */
   newSession(memberId) {
@@ -114,6 +121,7 @@ export class Room extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (request.headers.get("x-room-kind") === "group" && !this.isGroup()) this.set("group", "1");   // この部屋はグループ
     const token = url.searchParams.get("token") || (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const me = token
       ? this.sql
@@ -123,11 +131,11 @@ export class Room extends DurableObject {
     const members = this.members();
 
     if (path === "/api/state") {
-      if (!me) return json({ me: null, members: members.length, group: this.isGroup(), full: members.length >= this.cap() });
+      if (!me) return json({ me: null, members: members.length, group: this.isGroup(), title: this.get("title"), full: members.length >= this.cap() });
       return json({
         me: { id: me.id, name: me.name, needsPassword: !me.pass },
         partner: members.find((m) => m.id !== me.id)?.name ?? null,
-        group: this.isGroup(), cap: this.cap(), count: members.length,
+        group: this.isGroup(), cap: this.cap(), count: members.length, title: this.get("title"),
         invite: members.length < this.cap() ? this.get("invite") : null,
         vapidKey: (await this.vapid()).publicKey,
       });
@@ -143,7 +151,10 @@ export class Room extends DurableObject {
       if (members.length >= 1 && body.invite !== this.get("invite")) {
         return json({ error: "招待リンクから開いてほしいはむ" }, 403);
       }
-      if (members.length === 0) this.set("invite", randomHex(16));
+      if (members.length === 0) {
+        this.set("invite", randomHex(16));
+        if (this.isGroup()) this.set("title", String(body.title ?? "").trim().slice(0, 20) || "ハムハムトークグループ");
+      }
       const pass = await hashPassword(body.password);
       // 待っているあいだに先を越されていないか、もう一度たしかめる
       if (this.members().length !== members.length) return json({ error: "もういちど試してほしいはむ" }, 409);
@@ -241,18 +252,6 @@ export class Room extends DurableObject {
 
     // ---- ハムハムアルバム（ふたりで作る共有アルバム。ぜんぶ = これまでの写真すべて）----
     if (path === "/api/albums" || path.startsWith("/api/albums/")) return this.albumApi(request, path, me);
-
-    // ---- ハムハムトークグループ：ふたり以外も招待リンクで入れるようにする（もとには戻せない）----
-    if (path === "/api/group" && request.method === "POST") {
-      // ふたりの部屋は、あとからグループにはできない（グループは別の部屋として作る）
-      if (!this.isGroup()) return json({ error: "この部屋はふたり専用はむ。グループは別の部屋で作るはむ" }, 403);
-      if (this.get("group") !== "1") {
-        this.set("group", "1");
-        this.set("ring", "null");
-        this.broadcast({ t: "group", on: true, cap: GROUP_MAX });
-      }
-      return json({ ok: true, group: true, cap: GROUP_MAX, invite: members.length < GROUP_MAX ? this.get("invite") : null });
-    }
 
     if (path === "/api/logout" && request.method === "POST") {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
@@ -423,7 +422,7 @@ export class Room extends DurableObject {
       partner: partner?.name ?? null,
       partnerRead: partner?.read_id ?? 0,
       reads: Object.fromEntries(members.filter((m) => m.id !== meId).map((m) => [m.id, m.read_id])),
-      group: this.isGroup(), cap: this.cap(),
+      group: this.isGroup(), cap: this.cap(), title: this.get("title"),
       anniversary: this.get("anniversary"),
       members: members.map(({ id, name, avatar }) => ({ id, name, avatar: avatar ?? "" })),
       games: { suika: JSON.parse(this.get("game:suika") ?? "null"), othello: JSON.parse(this.get("game:othello") ?? "null") },

@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "deploy": "npx wrangler@4 deploy",
-    "deploy:group": "npx wrangler@4 deploy -c wrangler.group.toml",
     "dev": "npx wrangler@4 dev",
     "test": "node --test test.mjs"
   }

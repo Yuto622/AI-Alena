@@ -475,6 +475,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ひとりでも、ふたりで交互にも</small></button>
   <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ひとりならハムくんと、ふたりなら交互に対戦</small></button>
   <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
+  <button class="item" id="rooms-btn">👥 ハムハムトークグループ<small>ふたりのおへやとは別の、みんなで使うおへや</small></button>
   <button class="item" id="group-btn" hidden>👥 友だちを招待する<small id="group-sub"></small></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
@@ -579,7 +580,7 @@ import { createOthelloUI } from "/othello.js";
 
 const $ = (id) => document.getElementById(id);
 const IMG_STICKERS = ["daisuki", "bunny", "surprised", "bunnyback", "bee", "hug", "sleep", "sushi", "sandwich", "onigiri", "doctor", "bus"];
-const stickerSrc = (name) => `/stickers/${name}.webp?token=${encodeURIComponent(token)}`;
+const stickerSrc = (name) => `/stickers/${name}.webp?token=${encodeURIComponent(token)}${RM}`;
 const STICKERS = [
   ["🐹💕", "大好きはむ"], ["🥰", "しあわせはむ"], ["🫶", "ぎゅーはむ"], ["😘", "ちゅっはむ"],
   ["🥺", "会いたいはむ"], ["🙏✨", "ありがとはむ"], ["💮", "えらいはむ"], ["😳", "てれるはむ"],
@@ -597,11 +598,20 @@ const readLink = (url) => {
   catch { return new URLSearchParams(); }
 };
 const hash = readLink(location.href);
-if (hash.get("login")) store.set("token", hash.get("login"));
+// ふたりのおへや（g= なし）と、グループのおへや（#g=g-…）は、会話も鍵も別
+const roomId = /^g-[0-9a-f]{16}$/.test(hash.get("g") ?? "") ? hash.get("g") : "";
+const TK = roomId ? `token:${roomId}` : "token";
+var RM = roomId ? `&room=${roomId}` : "";
+if (hash.get("login")) store.set(TK, hash.get("login"));
 const inviteCode = hash.get("invite");
-if (location.hash || location.search) history.replaceState(null, "", location.pathname);
+if (location.hash || location.search) history.replaceState(null, "", location.pathname + (roomId ? `#g=${roomId}` : ""));
+const groupsKey = "groups";
+const knownGroups = () => { try { return JSON.parse(store.get(groupsKey) ?? "[]").filter((g) => /^g-[0-9a-f]{16}$/.test(g?.id)); } catch { return []; } };
+const saveGroup = (id, title) => { const list = knownGroups().filter((g) => g.id !== id); list.unshift({ id, title: title || "ハムハムトークグループ" }); store.set(groupsKey, JSON.stringify(list.slice(0, 20))); };
+const goRoom = (id) => { if (id) { location.hash = `g=${id}`; location.reload(); } else location.assign("/"); };   // "/" へは別ページとして移動（#のぶんだけ変わるときは読み込みなおす）
+const inviteUrl = (code) => `${location.origin}/#${roomId ? `g=${roomId}&` : ""}invite=${code}`;
 
-let token = store.get("token");
+let token = store.get(TK);
 let state = null, ws = null, meId = null, partnerRead = 0, retry = 0, anniversary = null;
 let roomMembers = [], birthdays = {}, partnerName = null, groupOn = false, reads = {};
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -622,7 +632,7 @@ async function copy(text, done) {
   catch { prompt("コピーしてね", text); }
 }
 const api = (path, opts = {}) =>
-  fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
+  fetch(roomId ? `${path}${path.includes("?") ? "&" : "?"}room=${roomId}` : path, { ...opts, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) } })
     .then(async (r) => ({ ok: r.ok, ...(await r.json()) }));
 
 // ---- 舞う飾り・節目の日 ----
@@ -886,7 +896,7 @@ function setMode(next) {
   const canLogin = state.members >= 1;
   $("gate-lead").textContent = {
     login: state.group ? "ハムハムトークグループはむ🔒 ログインしてね" : "ふたりだけのおへやはむ🔒 ログインしてね",
-    join: state.members === 0 ? (state.group ? "ハムハムトークグループを作るはむ👥" : "ふたりだけのおへやを作るはむ") : state.group ? "ハムハムトークグループにようこそ🐹 登録してね" : "あの人がまってるはむ💕 登録してね",
+    join: state.members === 0 ? (state.group ? `グループ「${knownGroups().find((g) => g.id === roomId)?.title ?? "ハムハムトークグループ"}」を作るはむ👥` : "ふたりだけのおへやを作るはむ") : state.group ? `「${state.title || "ハムハムトークグループ"}」にようこそ🐹 登録してね` : "あの人がまってるはむ💕 登録してね",
     setpass: `${state.me?.name} のパスワードを決めるはむ。これで別の端末からも入れるはむ`,
   }[mode];
   $("auth-btn").textContent = { login: "ログイン", join: "登録しておへやに入る", setpass: "パスワードを決める" }[mode];
@@ -910,11 +920,11 @@ $("auth").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("auth-btn").disabled = true; $("gate-error").textContent = "";
   const path = { join: "/api/join", login: "/api/login", setpass: "/api/password" }[mode];
-  const res = await api(path, { method: "POST", body: JSON.stringify({ name: $("name").value, password: $("password").value, invite: inviteCode }) })
+  const res = await api(path, { method: "POST", body: JSON.stringify({ name: $("name").value, password: $("password").value, invite: inviteCode, title: knownGroups().find((g) => g.id === roomId)?.title }) })
     .catch(() => ({ error: "つながらなかったはむ…" }));
   $("auth-btn").disabled = false;
   if (!res.ok) { $("gate-error").textContent = res.error; return; }
-  if (res.token) { token = res.token; store.set("token", token); }
+  if (res.token) { token = res.token; store.set(TK, token); }
   state = await api("/api/state");
   startChat();
 });
@@ -922,7 +932,7 @@ $("auth").addEventListener("submit", async (e) => {
 // ---- チャット ----
 function startChat() {
   $("gate").hidden = true; $("app").hidden = false;
-  groupOn = !!state.group;
+  groupOn = !!state.group || !!roomId; if (roomId) saveGroup(roomId, state.title);
   setPartner(state.partner);
   $("hamu").setAttribute("aria-pressed", hamuMode);
   for (const name of IMG_STICKERS) {
@@ -989,7 +999,7 @@ function openGame(ui) { $("menu").close(); ui.open(); }
 function avatarOf(id) {
   const a = roomMembers.find((m) => m.id === id)?.avatar ?? "";
   if (a.startsWith("sticker:") && /^[a-z]{2,16}$/.test(a.slice(8))) return [stickerSrc(a.slice(8)), true];
-  if (a.startsWith("photo:")) return [`/api/avatar/${id}?v=${encodeURIComponent(a.slice(6))}&token=${encodeURIComponent(token)}`, false];
+  if (a.startsWith("photo:")) return [`/api/avatar/${id}?v=${encodeURIComponent(a.slice(6))}&token=${encodeURIComponent(token)}${RM}`, false];
   return ["/icon.svg", false];
 }
 function setAv(img, id) {
@@ -1024,7 +1034,7 @@ function setPartner(fallback) {
   const name = others.length ? others[0].name : roomMembers.length ? null : fallback;
   partnerName = name;
   const grp = isGroup() && (others.length >= 2 || groupOn);
-  $("partner").textContent = grp ? `ハムハムトークグループ（${roomMembers.length || 1}人）` : name ? `${name} 💕` : "ハムハムトーク";
+  $("partner").textContent = grp ? `${state?.title || "ハムハムトークグループ"}（${roomMembers.length || 1}人）` : name ? `${name} 💕` : "ハムハムトーク";
   $("banner").hidden = !!name;
   $("call-btn").hidden = $("vcall-btn").hidden = !name || others.length > 1;   // 通話はふたりのとき
   $("group-btn").hidden = !groupOn;   // グループ専用の部屋だけで出す（ふたりの部屋にはない）
@@ -1033,13 +1043,13 @@ function setPartner(fallback) {
 }
 
 function connect() {
-  ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/ws?token=${encodeURIComponent(token)}`);
+  ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/api/ws?token=${encodeURIComponent(token)}${RM}`);
   ws.onopen = () => { retry = 0; $("status").hidden = true; sendVisibility(); for (const p of pending.values()) if (p.wire) ws.send(JSON.stringify(p.wire)); };
   ws.onmessage = (e) => { if (e.data !== "pong") handle(JSON.parse(e.data)); };
   ws.onclose = async () => {
     $("status").hidden = false;
     // ログアウトされていたら（パスワード変更など）ログイン画面にもどる
-    if (retry >= 2 && (await api("/api/state").catch(() => null))?.me === null) { store.set("token", ""); return location.reload(); }
+    if (retry >= 2 && (await api("/api/state").catch(() => null))?.me === null) { store.set(TK, ""); return location.reload(); }
     setTimeout(connect, Math.min(1000 * 2 ** retry++, 15000));
   };
 }
@@ -1048,7 +1058,7 @@ setInterval(() => { if (ws?.readyState === 1 && document.visibilityState === "vi
 
 function handle(d) {
   if (d.t === "init") {
-    meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary; groupOn = !!d.group; reads = d.reads ?? {};
+    meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary; groupOn = !!d.group; reads = d.reads ?? {}; if (state && d.title) { state.title = d.title; saveGroup(roomId, d.title); }
     roomMembers = d.members ?? []; birthdays = d.birthdays ?? {};
     tally = d.tally ?? {}; gameUI?.setState(d.games?.suika ?? null, tally); othUI?.setState(d.games?.othello ?? null, tally);
     const first = !handle.started; handle.started = true;
@@ -1114,7 +1124,7 @@ function buildRow(m) {
     const [id, w, h] = m.body.split("|");
     body = document.createElement("div"); body.className = "photo-box";
     const im = document.createElement("img"); im.className = "photo"; im.alt = "写真"; im.loading = "lazy";
-    im.src = m.preview ?? `/api/img/${id}?token=${encodeURIComponent(token)}`;
+    im.src = m.preview ?? `/api/img/${id}?token=${encodeURIComponent(token)}${RM}`;
     if (w && h) im.style.aspectRatio = `${w} / ${h}`; // 読みこみ前から高さが決まるので、スクロール中にずれない
     // 送信中の行を引き継いだあとも、本物の写真 ID を使えるように、クリック時に読む
     im.addEventListener("click", () => { const cur = im.dataset.id; openViewer(im.src, IMG_ID.test(cur) ? [cur] : null); });
@@ -1306,7 +1316,7 @@ $("photo").addEventListener("change", async (e) => {
 });
 // 写真ビューア（ids を渡すと、まえ・つぎで見られる。アルバムにも入れられる）
 const IMG_ID = /^[0-9a-f]{32}$/;
-const imgUrl = (id) => `/api/img/${id}?token=${encodeURIComponent(token)}`;
+const imgUrl = (id) => `/api/img/${id}?token=${encodeURIComponent(token)}${RM}`;
 let viewerList = [], viewerIdx = 0;
 function showViewerAt(i) {
   viewerIdx = Math.max(0, Math.min(viewerList.length - 1, i));
@@ -1399,7 +1409,8 @@ function renderBar() {
 function endSelect() { A.selecting = false; A.sel.clear(); A.target = null; if (A.view === "photos") renderPhotos(); }
 
 // 小さな選択ダイアログ（アルバムをえらぶ／名前をつける／メニュー）
-function pick(title, items, { create } = {}) {
+function pick(title, items, { create, placeholder = "あたらしいアルバムの名前" } = {}) {
+  $("picker-name").placeholder = placeholder;
   $("picker-title").textContent = title;
   const list = $("picker-list"); list.replaceChildren();
   for (const [label, sub, fn] of items) {
@@ -1470,13 +1481,23 @@ text.addEventListener("focus", () => { $("stickers").hidden = true; $("sticker-b
 // ---- メニュー ----
 $("menu-btn").addEventListener("click", () => $("menu").showModal());
 $("menu-close").addEventListener("click", () => $("menu").close());
+$("rooms-btn").addEventListener("click", () => {
+  $("menu").close();
+  const items = [];
+  if (roomId) items.push(["💕 ふたりのおへやにもどる", "ふたりだけの会話・写真", () => goRoom("")]);
+  for (const g of knownGroups()) if (g.id !== roomId) items.push([`👥 ${g.title}`, "このグループのおへやを開く", () => goRoom(g.id)]);
+  pick("ハムハムトークグループ", items, {
+    placeholder: "あたらしいグループの名前",
+    create: (name) => { const id = "g-" + [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join(""); saveGroup(id, name); goRoom(id); },
+  });
+});
 $("group-btn").addEventListener("click", async () => {
   $("menu").close();
   state = await api("/api/state");
-  if (state.invite) copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！グループに呼ぶ人に送ってね👥");
+  if (state.invite) copy(inviteUrl(state.invite), "招待リンクをコピーしたはむ！グループに呼ぶ人に送ってね👥");
   else toast("いまは満員のグループはむ");
 });
-$("invite-btn").addEventListener("click", () => copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！あの人に送ってね"));
+$("invite-btn").addEventListener("click", () => copy(inviteUrl(state.invite), "招待リンクをコピーしたはむ！あの人に送ってね"));
 $("game-btn").addEventListener("click", () => openGame(gameUI));
 $("oth-btn").addEventListener("click", () => openGame(othUI));
 $("avatar-btn").addEventListener("click", () => { $("menu").close(); $("avatar-dlg").showModal(); });
@@ -1502,7 +1523,7 @@ $("logout-btn").addEventListener("click", async () => {
   if (!confirm("ログアウトするはむ？")) return;
   try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {}
   await api("/api/logout", { method: "POST" }).catch(() => {});
-  store.set("token", "");
+  store.set(TK, "");
   location.reload();
 });
 $("anniv").addEventListener("change", (e) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "anniv", date: e.target.value })));
