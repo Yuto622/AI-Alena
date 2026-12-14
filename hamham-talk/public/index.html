@@ -448,6 +448,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
       <button type="button" class="link" id="switch" hidden></button>
     </form>
     <div class="error" id="gate-error"></div>
+    <button type="button" class="link" id="gate-room"></button>
   </div>
 </main>
 
@@ -497,6 +498,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ひとりならハムくんと、ふたりなら交互に対戦</small></button>
   <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
   <button class="item" id="rooms-btn">👥 ハムハムトークグループ<small>ふたりのおへやとは別の、みんなで使うおへや</small></button>
+  <button class="item" id="gpass-btn" hidden>🔑 グループのあいことば<small>グループ名とあいことばで、ほかの端末やホーム画面アプリからも入れるはむ</small></button>
   <button class="item" id="group-btn" hidden>👥 友だちを招待する<small id="group-sub"></small></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
@@ -560,7 +562,8 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
 <dialog id="picker">
   <h2 id="picker-title"></h2>
   <div id="picker-list"></div>
-  <div class="row2" id="picker-new" hidden><input type="text" id="picker-name" maxlength="30" placeholder="あたらしいアルバムの名前"><button id="picker-make" type="button">つくる</button></div>
+  <div class="row2" id="picker-new" hidden><input type="text" id="picker-name" maxlength="30" placeholder="あたらしいアルバムの名前"><input type="password" id="picker-pass" maxlength="100" placeholder="あいことば（4文字以上）" autocomplete="off" hidden><button id="picker-make" type="button">つくる</button></div>
+  <p id="picker-note" hidden style="font-size:12.5px;color:var(--sub);margin:6px 2px 0;line-height:1.6"></p>
   <button class="close" id="picker-close" type="button">とじる</button>
 </dialog>
 <div id="call" hidden>
@@ -931,11 +934,11 @@ $("call-mute").addEventListener("click", () => {
 let mode = "login"; // login: ログイン / join: はじめての登録 / setpass: 旧メンバーのパスワード設定
 function setMode(next) {
   mode = next;
-  const canJoin = state.members === 0 || (state.members >= 1 && !state.full && !!inviteCode);
+  const canJoin = state.members === 0 || (state.members >= 1 && !state.full && (!!inviteCode || !!gpass));
   const canLogin = state.members >= 1;
   $("gate-lead").textContent = {
     login: state.group ? "ハムハムトークグループはむ🔒 ログインしてね" : "ふたりだけのおへやはむ🔒 ログインしてね",
-    join: state.members === 0 ? (state.group ? `グループ「${knownGroups().find((g) => g.id === roomId)?.title ?? "ハムハムトークグループ"}」を作るはむ👥` : "ふたりだけのおへやを作るはむ") : state.group ? `「${state.title || "ハムハムトークグループ"}」にようこそ🐹 登録してね` : "あの人がまってるはむ💕 登録してね",
+    join: state.members === 0 ? (state.group ? `グループ「${knownGroups().find((g) => g.id === roomId)?.title ?? "ハムハムトークグループ"}」を作るはむ👥` : "ふたりだけのおへやを作るはむ") : state.group ? (gpass && !inviteCode ? `「${state.title || "ハムハムトークグループ"}」に入るはむ🐹 なまえとパスワードを入れてね（はじめての人は、ここで決めるはむ）` : `「${state.title || "ハムハムトークグループ"}」にようこそ🐹 登録してね`) : "あの人がまってるはむ💕 登録してね",
     setpass: `${state.me?.name} のパスワードを決めるはむ。これで別の端末からも入れるはむ`,
   }[mode];
   $("auth-btn").textContent = { login: "ログイン", join: "登録しておへやに入る", setpass: "パスワードを決める" }[mode];
@@ -975,13 +978,14 @@ async function setHomeLink() {
   } catch {}
 }
 let freshLogin = false;
+const gpass = roomId ? store.get(`gpass:${roomId}`) || undefined : undefined;   // グループ名＋あいことばで入ってきたとき
 async function boot() {
   if (roomId && !token) { await syncGroups(); token = store.get(TK); }
   state = await api("/api/state");
   if (state.me && !state.me.needsPassword) return startChat();
   $("gate").hidden = false; buildFx($("gate-fx"), "ambient");
   if (state.me) setMode("setpass");
-  else if (state.members === 0 || (state.members >= 1 && !state.full && inviteCode)) setMode("join");
+  else if (state.members === 0 || (state.members >= 1 && !state.full && (inviteCode || gpass))) setMode("join");
   else setMode("login");
 }
 $("switch").addEventListener("click", () => setMode(mode === "join" ? "login" : "join"));
@@ -989,8 +993,13 @@ $("auth").addEventListener("submit", async (e) => {
   e.preventDefault();
   $("auth-btn").disabled = true; $("gate-error").textContent = "";
   const path = { join: "/api/join", login: "/api/login", setpass: "/api/password" }[mode];
-  const res = await api(path, { method: "POST", body: JSON.stringify({ name: $("name").value, password: $("password").value, invite: inviteCode, title: knownGroups().find((g) => g.id === roomId)?.title }) })
-    .catch(() => ({ error: "つながらなかったはむ…" }));
+  const creds = JSON.stringify({ name: $("name").value, password: $("password").value, invite: inviteCode, gpass, title: knownGroups().find((g) => g.id === roomId)?.title });
+  let res = await api(path, { method: "POST", body: creds }).catch(() => ({ error: "つながらなかったはむ…" }));
+  // もう登録ずみのなまえなら、そのままログインをためす（登録とログインを選びなおさなくていい）
+  if (mode === "join" && res.code === "taken") {
+    const again = await api("/api/login", { method: "POST", body: creds }).catch(() => null);
+    res = again?.ok ? again : { error: "そのなまえはもう使われてるはむ。本人なら、パスワードをたしかめてね" };
+  }
   $("auth-btn").disabled = false;
   if (!res.ok) { $("gate-error").textContent = res.error; return; }
   if (res.token) { token = res.token; store.set(TK, token); store.set(`hs:${TK}`, ""); freshLogin = true; }
@@ -1115,7 +1124,7 @@ function setPartner(fallback) {
     ? '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>'
     : '<svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><circle cx="17.2" cy="9.5" r="2.5"/><path d="M3.2 19.5a5.8 5.8 0 0 1 11.6 0M15.6 15.2a4.6 4.6 0 0 1 5.4 4"/></svg>';
   rh.setAttribute("aria-label", roomId ? "ふたりのチャットにもどる" : "グループへ");
-  $("group-btn").hidden = !groupOn;   // グループ専用の部屋だけで出す（ふたりの部屋にはない）
+  $("group-btn").hidden = !groupOn; $("gpass-btn").hidden = !roomId;   // グループ専用の部屋だけで出す（ふたりの部屋にはない）
   $("group-sub").textContent = `リンクをコピーして送るはむ（いま${roomMembers.length}人 / 最大${state?.cap ?? 8}人）`;
   $("banner-text").textContent = groupOn ? "まだひとりはむ。招待リンクで友だちを呼ぶはむ🐹" : "まだひとりはむ。招待リンクを送って、あの人を呼ぶはむ🐹";
 }
@@ -1488,8 +1497,9 @@ function renderBar() {
 function endSelect() { A.selecting = false; A.sel.clear(); A.target = null; if (A.view === "photos") renderPhotos(); }
 
 // 小さな選択ダイアログ（アルバムをえらぶ／名前をつける／メニュー）
-function pick(title, items, { create, placeholder = "あたらしいアルバムの名前" } = {}) {
-  $("picker-name").placeholder = placeholder;
+function pick(title, items, { create, placeholder = "あたらしいアルバムの名前", secret = false, button = "つくる", note = "" } = {}) {
+  $("picker-name").placeholder = placeholder; $("picker-pass").hidden = !secret; $("picker-pass").value = ""; $("picker-make").textContent = button;
+  $("picker-note").hidden = !note; $("picker-note").textContent = note; $("picker-new").style.flexWrap = secret ? "wrap" : "";
   $("picker-title").textContent = title;
   const list = $("picker-list"); list.replaceChildren();
   for (const [label, sub, fn] of items) {
@@ -1497,7 +1507,7 @@ function pick(title, items, { create, placeholder = "あたらしいアルバム
     b.addEventListener("click", () => { $("picker").close(); fn(); }); list.append(b);
   }
   $("picker-new").hidden = !create; $("picker-name").value = "";
-  $("picker-make").onclick = () => { const name = $("picker-name").value.trim(); if (!name) return; $("picker").close(); create(name); };
+  $("picker-make").onclick = () => { const name = $("picker-name").value.trim(); if (!name) return; $("picker").close(); create(name, $("picker-pass").value); };
   $("picker").showModal();
 }
 async function chooseAlbum(ids, done) {
@@ -1573,6 +1583,17 @@ function renderRoomsBar() {   // 「💕 ふたり」と、入ったことのあ
   if (roomId && !gs.some((g) => g.id === roomId)) chip("👥 このグループ", roomId);
 }
 // ボタン 1 つで移る：グループ → ふたり / ふたり → グループ（グループが 1 つならそのまま、なければ作る、複数なら選ぶ）
+// ログイン前の画面からも、グループに入る／ふたりのおへやへ行ける（グループだけに入っている友だち用）
+$("gate-room").textContent = roomId ? "💕 ふたりのおへやへ" : "👥 グループに入る";
+$("gate-room").addEventListener("click", () => { if (roomId) goRoom(""); else $("rooms-btn").click(); });
+$("gpass-btn").addEventListener("click", async () => {
+  $("menu").close();
+  const pass = prompt(`「${state.title || "このグループ"}」のあいことばを決めるはむ（4文字以上）。\nグループ名とこのあいことばを入れると、だれでもこのグループに入れるようになるので、仲間にだけ教えてね。`);
+  if (pass == null) return;
+  const r = await api("/api/gpass", { method: "POST", body: JSON.stringify({ pass }) }).catch(() => null);
+  if (r?.ok) store.set(`gpass:${roomId}`, pass);
+  toast(r?.ok ? "あいことばを決めたはむ🔑" : r?.error ?? "うまくいかなかったはむ…");
+});
 $("room-hd").addEventListener("click", () => {
   if (roomId) return goRoom("");
   const gs = knownGroups();
@@ -1584,8 +1605,16 @@ $("rooms-btn").addEventListener("click", () => {
   if (roomId) items.push(["💕 ふたりのおへやにもどる", "ふたりだけの会話・写真", () => goRoom("")]);
   for (const g of knownGroups()) if (g.id !== roomId) items.push([`👥 ${g.title}`, "このグループのおへやを開く", () => goRoom(g.id)]);
   pick("ハムハムトークグループ", items, {
-    placeholder: "あたらしいグループの名前",
-    create: (name) => { const id = "g-" + [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join(""); saveGroup(id, name); goRoom(id); },
+    placeholder: "グループ名", secret: true, button: "入る・つくる",
+    note: "グループ名とあいことばが同じなら、すでにあるグループに入れるはむ。なければ、あたらしく作るはむ。",
+    create: async (name, pass) => {
+      if (pass.length < 4) return toast("あいことばは4文字以上にしてほしいはむ");
+      const r = await fetch("/api/dir/find", { method: "POST", body: JSON.stringify({ name, pass }) }).then((x) => x.json()).catch(() => null);
+      if (!r || r.error) return toast(r?.error ?? "つながらなかったはむ…");
+      if (!r.room && !confirm(`「${name}」というグループは、そのあいことばでは見つからなかったはむ。\nあたらしく作るはむ？（すでにあるグループに入りたいときは、名前とあいことばをたしかめてね）`)) return;
+      const id = r.room ?? "g-" + [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
+      saveGroup(id, name); store.set(`gpass:${id}`, pass); goRoom(id);
+    },
   });
 });
 $("group-btn").addEventListener("click", async () => {

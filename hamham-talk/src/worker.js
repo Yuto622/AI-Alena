@@ -37,6 +37,10 @@ async function checkPassword(password, stored) {
   for (let i = 0; i < again.length; i++) diff |= again.charCodeAt(i) ^ stored.charCodeAt(i % stored.length);
   return diff === 0;
 }
+/** グループ名＋あいことば → 名簿の鍵（同じ名前・同じあいことばなら、同じグループにたどりつく） */
+const groupKey = async (name, pass) =>
+  hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${String(name ?? "").trim().toLowerCase()}\n${pass}`)));
+const validGroupPass = (p) => typeof p === "string" && p.length >= 4 && p.length <= 100;
 const validPassword = (p) => typeof p === "string" && p.length >= MIN_PASSWORD && p.length <= 100;
 
 export default {
@@ -46,11 +50,20 @@ export default {
     const rid = url.searchParams.get("room") ?? "";
     const isGroupRoom = /^g-[0-9a-f]{16}$/.test(rid);
     const room = env.ROOM.get(env.ROOM.idFromName(isGroupRoom ? rid : "room"));
+    // 部屋の種類は、ここ（Worker）だけが決める。外から同じ名前のヘッダーを送られても消す
     const toRoom = (req) => {
-      if (!isGroupRoom) return room.fetch(req);
-      const h = new Headers(req.headers); h.set("x-room-kind", "group");
+      const h = new Headers(req.headers);
+      for (const k of ["x-room-kind", "x-room-id", "x-dir"]) h.delete(k);
+      if (isGroupRoom) { h.set("x-room-kind", "group"); h.set("x-room-id", rid); }
       return room.fetch(new Request(req, { headers: h }));
     };
+    // グループ名＋あいことばから、グループをさがす（見つからなければ null）
+    if (url.pathname === "/api/dir/find" && request.method === "POST") {
+      const b = await request.json().catch(() => ({}));
+      if (!String(b.name ?? "").trim() || !validGroupPass(b.pass)) return json({ error: "グループ名と、4文字以上のあいことばを入れてほしいはむ" }, 400);
+      const r = await env.ROOM.get(env.ROOM.idFromName("dir")).fetch(new Request("https://dir/dir/find", { method: "POST", headers: { "x-dir": "1" }, body: JSON.stringify({ key: await groupKey(b.name, b.pass) }) }));
+      return json({ room: (await r.json()).room ?? null });
+    }
     if (url.pathname.startsWith("/api/")) return toRoom(request);
 
     // ホーム画面に追加したアプリが、追加したときの部屋を、ログインしたまま開けるようにする
@@ -115,6 +128,26 @@ export class Room extends DurableObject {
   /** グループにすると、ふたり以外も招待リンクから入れる（ふだんはふたりだけ） */
   isGroup() { return this.get("group") === "1"; }
   cap() { return this.isGroup() ? GROUP_MAX : 2; }
+  /** グループの名簿（"dir" という名前の部屋だけが持つ）：鍵 → 部屋。1 つの部屋に鍵は 1 つ */
+  async dirApi(request, path) {
+    const b = await request.json().catch(() => ({}));
+    if (!/^[0-9a-f]{64}$/.test(b.key ?? "")) return json({ error: "bad key" }, 400);
+    const cur = this.get(`d:${b.key}`);
+    if (path === "/dir/find") return json({ room: cur });
+    if (path === "/dir/claim" && /^g-[0-9a-f]{16}$/.test(b.room ?? "")) {
+      if (cur && cur !== b.room) return json({ ok: false });
+      const old = this.get(`r:${b.room}`);
+      if (old && old !== b.key) this.sql.exec("DELETE FROM kv WHERE key = ?", `d:${old}`);
+      this.set(`d:${b.key}`, b.room); this.set(`r:${b.room}`, b.key);
+      return json({ ok: true });
+    }
+    return json({ error: "not found" }, 404);
+  }
+  dirCall(op, body) {
+    return this.env.ROOM.get(this.env.ROOM.idFromName("dir"))
+      .fetch(new Request(`https://dir/dir/${op}`, { method: "POST", headers: { "x-dir": "1" }, body: JSON.stringify(body) }))
+      .then((r) => r.json());
+  }
   /** この端末用のログイン状態（セッション）を作る */
   newSession(memberId) {
     const token = randomHex(24);
@@ -133,7 +166,9 @@ export class Room extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (request.headers.get("x-dir") === "1") return this.dirApi(request, path);                       // グループの名簿（専用の部屋）
     if (request.headers.get("x-room-kind") === "group" && !this.isGroup()) this.set("group", "1");   // この部屋はグループ
+    const roomId = request.headers.get("x-room-id") ?? "";
     const token = url.searchParams.get("token") || (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
     const me = token
       ? this.sql
@@ -147,7 +182,7 @@ export class Room extends DurableObject {
       return json({
         me: { id: me.id, name: me.name, needsPassword: !me.pass },
         partner: members.find((m) => m.id !== me.id)?.name ?? null,
-        group: this.isGroup(), cap: this.cap(), count: members.length, title: this.get("title"),
+        group: this.isGroup(), cap: this.cap(), count: members.length, title: this.get("title"), hasGpass: !!this.get("gpass"),
         invite: members.length < this.cap() ? this.get("invite") : null,
         vapidKey: (await this.vapid()).publicKey,
       });
@@ -158,14 +193,24 @@ export class Room extends DurableObject {
       const name = String(body.name ?? "").trim().slice(0, 20);
       if (!name) return json({ error: "なまえを入れてほしいはむ" }, 400);
       if (!validPassword(body.password)) return json({ error: `パスワードは${MIN_PASSWORD}文字以上にしてほしいはむ` }, 400);
-      if (members.some((m) => sameName(m.name, name))) return json({ error: "そのなまえはもう使われてるはむ" }, 400);
+      if (members.some((m) => sameName(m.name, name))) return json({ error: "そのなまえはもう使われてるはむ", code: "taken" }, 400);
+      // グループは、招待リンクのかわりに「あいことば」でも入れる
+      const gp = validGroupPass(body.gpass) ? body.gpass : "";
+      const gpOk = !!gp && !!this.get("gpass") && (await checkPassword(gp, this.get("gpass")));
       if (members.length >= this.cap()) return json({ error: this.isGroup() ? "このグループはいっぱいはむ" : "ここはふたりだけのおへやはむ🔒" }, 403);
-      if (members.length >= 1 && body.invite !== this.get("invite")) {
-        return json({ error: "招待リンクから開いてほしいはむ" }, 403);
+      if (members.length >= 1 && body.invite !== this.get("invite") && !gpOk) {
+        return json({ error: gp ? "グループのあいことばがちがうはむ" : "招待リンクから開いてほしいはむ" }, 403);
       }
       if (members.length === 0) {
-        this.set("invite", randomHex(16));
-        if (this.isGroup()) this.set("title", String(body.title ?? "").trim().slice(0, 20) || "ハムハムトークグループ");
+        if (this.isGroup()) {
+          const title = String(body.title ?? "").trim().slice(0, 20) || "ハムハムトークグループ";
+          if (gp && roomId) {
+            if (!(await this.dirCall("claim", { key: await groupKey(title, gp), room: roomId })).ok) return json({ error: "同じグループ名とあいことばのグループがもうあるはむ" }, 409);
+            this.set("gpass", await hashPassword(gp));
+          }
+          this.set("title", title);
+        }
+        if (!this.get("invite")) this.set("invite", randomHex(16));
       }
       const pass = await hashPassword(body.password);
       // 待っているあいだに先を越されていないか、もう一度たしかめる
@@ -264,6 +309,18 @@ export class Room extends DurableObject {
 
     // ---- ハムハムアルバム（ふたりで作る共有アルバム。ぜんぶ = これまでの写真すべて）----
     if (path === "/api/albums" || path.startsWith("/api/albums/")) return this.albumApi(request, path, me);
+
+    // グループのあいことばを決める・変える（グループ名＋あいことばで、どの端末からでも入れるようになる）
+    if (path === "/api/gpass" && request.method === "POST") {
+      const body = await request.json().catch(() => ({}));
+      if (!this.isGroup() || !roomId) return json({ error: "グループだけで使えるはむ" }, 400);
+      if (!validGroupPass(body.pass)) return json({ error: "あいことばは4文字以上にしてほしいはむ" }, 400);
+      if (!(await this.dirCall("claim", { key: await groupKey(this.get("title"), body.pass), room: roomId })).ok) {
+        return json({ error: "同じグループ名とあいことばのグループがもうあるはむ。別のあいことばにしてね" }, 409);
+      }
+      this.set("gpass", await hashPassword(body.pass));
+      return json({ ok: true });
+    }
 
     // この端末とは別の端末（ホーム画面アプリなど）用に、ログイン状態をもうひとつ作る
     if (path === "/api/session" && request.method === "POST") return json({ token: this.newSession(me.id) });
