@@ -20,6 +20,7 @@ const MAX_SDP = 20000;
 const STUN = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 
 const MIN_PASSWORD = 6;
+const GROUP_MAX = 8; // ハムハムトークグループにしたときの人数の上限
 const MAX_FAILS = 5; // これ以上まちがえると、しばらくログインできなくなる
 
 /** パスワードは PBKDF2 でハッシュ化して保存する（"salt:hash"） */
@@ -92,6 +93,9 @@ export class Room extends DurableObject {
   members() {
     return this.sql.exec("SELECT id, name, read_id, avatar FROM members ORDER BY id").toArray();
   }
+  /** グループにすると、ふたり以外も招待リンクから入れる（ふだんはふたりだけ） */
+  isGroup() { return this.get("group") === "1"; }
+  cap() { return this.isGroup() ? GROUP_MAX : 2; }
   /** この端末用のログイン状態（セッション）を作る */
   newSession(memberId) {
     const token = randomHex(24);
@@ -119,11 +123,12 @@ export class Room extends DurableObject {
     const members = this.members();
 
     if (path === "/api/state") {
-      if (!me) return json({ me: null, members: members.length });
+      if (!me) return json({ me: null, members: members.length, group: this.isGroup(), full: members.length >= this.cap() });
       return json({
         me: { id: me.id, name: me.name, needsPassword: !me.pass },
         partner: members.find((m) => m.id !== me.id)?.name ?? null,
-        invite: members.length < 2 ? this.get("invite") : null,
+        group: this.isGroup(), cap: this.cap(), count: members.length,
+        invite: members.length < this.cap() ? this.get("invite") : null,
         vapidKey: (await this.vapid()).publicKey,
       });
     }
@@ -134,8 +139,8 @@ export class Room extends DurableObject {
       if (!name) return json({ error: "なまえを入れてほしいはむ" }, 400);
       if (!validPassword(body.password)) return json({ error: `パスワードは${MIN_PASSWORD}文字以上にしてほしいはむ` }, 400);
       if (members.some((m) => sameName(m.name, name))) return json({ error: "そのなまえはもう使われてるはむ" }, 400);
-      if (members.length >= 2) return json({ error: "ここはふたりだけのおへやはむ🔒" }, 403);
-      if (members.length === 1 && body.invite !== this.get("invite")) {
+      if (members.length >= this.cap()) return json({ error: this.isGroup() ? "このグループはいっぱいはむ" : "ここはふたりだけのおへやはむ🔒" }, 403);
+      if (members.length >= 1 && body.invite !== this.get("invite")) {
         return json({ error: "招待リンクから開いてほしいはむ" }, 403);
       }
       if (members.length === 0) this.set("invite", randomHex(16));
@@ -237,6 +242,16 @@ export class Room extends DurableObject {
     // ---- ハムハムアルバム（ふたりで作る共有アルバム。ぜんぶ = これまでの写真すべて）----
     if (path === "/api/albums" || path.startsWith("/api/albums/")) return this.albumApi(request, path, me);
 
+    // ---- ハムハムトークグループ：ふたり以外も招待リンクで入れるようにする（もとには戻せない）----
+    if (path === "/api/group" && request.method === "POST") {
+      if (!this.isGroup()) {
+        this.set("group", "1");
+        this.set("ring", "null");
+        this.broadcast({ t: "group", on: true, cap: GROUP_MAX });
+      }
+      return json({ ok: true, group: true, cap: GROUP_MAX, invite: members.length < GROUP_MAX ? this.get("invite") : null });
+    }
+
     if (path === "/api/logout" && request.method === "POST") {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);
       return json({ ok: true });
@@ -277,8 +292,9 @@ export class Room extends DurableObject {
   gameMsg(meId, data) {
     const g = data.g;
     if (g !== "suika" && g !== "othello") return;
-    const other = this.members().find((m) => m.id !== meId)?.id;
-    if (!other) return;                                         // 相手がまだ来ていない
+    const all = this.members();
+    const other = all.find((m) => m.id !== meId)?.id;
+    if (!other || all.length !== 2) return;                     // 相手がまだ来ていない／グループではふたり用ゲームはお休み
     let st = JSON.parse(this.get(`game:${g}`) ?? "null");
     const finish = (winner) => {                               // 通算の勝ち数
       const tally = JSON.parse(this.get("tally") ?? "{}");
@@ -404,6 +420,8 @@ export class Room extends DurableObject {
       me: meId,
       partner: partner?.name ?? null,
       partnerRead: partner?.read_id ?? 0,
+      reads: Object.fromEntries(members.filter((m) => m.id !== meId).map((m) => [m.id, m.read_id])),
+      group: this.isGroup(), cap: this.cap(),
       anniversary: this.get("anniversary"),
       members: members.map(({ id, name, avatar }) => ({ id, name, avatar: avatar ?? "" })),
       games: { suika: JSON.parse(this.get("game:suika") ?? "null"), othello: JSON.parse(this.get("game:othello") ?? "null") },
@@ -455,7 +473,7 @@ export class Room extends DurableObject {
     } else if (data.t === "rtc") {
       // 電話のやりとり（offer / answer / bye）を、相手の端末へ中継するだけ
       const k = data.k;
-      if (!["offer", "answer", "bye"].includes(k)) return;
+      if (!["offer", "answer", "bye"].includes(k) || this.members().length > 2) return;   // 通話はふたり用
       const sdp = typeof data.sdp === "string" && data.sdp.length <= MAX_SDP ? data.sdp : undefined;
       if (k !== "bye" && !sdp) return;
       const video = !!data.video;
@@ -495,15 +513,16 @@ export class Room extends DurableObject {
   async notifyPartner(senderId) {
     // 「いま画面を見ている」= 表示中で、直近 25 秒以内に生存確認(ping)が来ている端末がある。
     // スマホはアプリを閉じた瞬間に連絡が途切れることがあるので、ping が止まったら見ていない扱いにする。
+    // グループでは、見ている人にだけ送らず、見ていない人みんなに送る
     const now = Date.now();
-    const watching = this.ctx.getWebSockets().some((ws) => {
+    const watching = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment();
-      if (!a || a.id === senderId || !a.visible) return false;
+      if (!a || a.id === senderId || !a.visible) continue;
       const lastPing = this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
-      return now - Math.max(a.seen ?? 0, lastPing) < 25000;
-    });
-    if (watching) return;
-    const subs = this.sql.exec("SELECT endpoint FROM subs WHERE member != ?", senderId).toArray();
+      if (now - Math.max(a.seen ?? 0, lastPing) < 25000) watching.add(a.id);
+    }
+    const subs = this.sql.exec("SELECT endpoint, member FROM subs WHERE member != ?", senderId).toArray().filter((s) => !watching.has(s.member));
     if (!subs.length) return;
     const keys = await this.vapid();
     const subject = this.get("origin") ?? "https://hamham-talk.invalid";

@@ -475,6 +475,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ひとりでも、ふたりで交互にも</small></button>
   <button class="item" id="oth-btn">⚪ はむはむオセロ<small>ひとりならハムくんと、ふたりなら交互に対戦</small></button>
   <button class="item with-av" id="avatar-btn"><img class="av-lg" id="my-av" src="/icon.svg" alt=""><span>アイコンをかえる<small>じぶんのアイコン。相手の画面にも出るはむ</small></span></button>
+  <button class="item" id="group-btn">👥 ハムハムトークグループにする<small id="group-sub"></small></button>
   <button class="item" id="notify-btn">🔔 通知をオンにする<small>お試し通知が1通とどくはむ。iPhone はホーム画面アプリから</small></button>
   <button class="item" id="pass-btn">🔑 パスワードを変える<small>ほかの端末はログアウトされるはむ</small></button>
   <button class="item" id="logout-btn">🚪 ログアウト<small>べつの端末では、なまえとパスワードでログインできるはむ</small></button>
@@ -602,7 +603,9 @@ if (location.hash || location.search) history.replaceState(null, "", location.pa
 
 let token = store.get("token");
 let state = null, ws = null, meId = null, partnerRead = 0, retry = 0, anniversary = null;
-let roomMembers = [], birthdays = {}, partnerName = null;
+let roomMembers = [], birthdays = {}, partnerName = null, groupOn = false, reads = {};
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const isGroup = () => groupOn || roomMembers.length > 2;
 const messages = new Map();   // id -> message
 const pending = new Map();    // cid -> 送信中のメッセージ
 let hamuMode = store.get("hamu") === "1";
@@ -879,11 +882,11 @@ $("call-mute").addEventListener("click", () => {
 let mode = "login"; // login: ログイン / join: はじめての登録 / setpass: 旧メンバーのパスワード設定
 function setMode(next) {
   mode = next;
-  const canJoin = state.members === 0 || (state.members === 1 && !!inviteCode);
+  const canJoin = state.members === 0 || (state.members >= 1 && !state.full && !!inviteCode);
   const canLogin = state.members >= 1;
   $("gate-lead").textContent = {
-    login: "ふたりだけのおへやはむ🔒 ログインしてね",
-    join: state.members === 0 ? "ふたりだけのおへやを作るはむ" : "あの人がまってるはむ💕 登録してね",
+    login: state.group ? "ハムハムトークグループはむ🔒 ログインしてね" : "ふたりだけのおへやはむ🔒 ログインしてね",
+    join: state.members === 0 ? "ふたりだけのおへやを作るはむ" : state.group ? "ハムハムトークグループにようこそ🐹 登録してね" : "あの人がまってるはむ💕 登録してね",
     setpass: `${state.me?.name} のパスワードを決めるはむ。これで別の端末からも入れるはむ`,
   }[mode];
   $("auth-btn").textContent = { login: "ログイン", join: "登録しておへやに入る", setpass: "パスワードを決める" }[mode];
@@ -899,7 +902,7 @@ async function boot() {
   if (state.me && !state.me.needsPassword) return startChat();
   $("gate").hidden = false; buildFx($("gate-fx"), "ambient");
   if (state.me) setMode("setpass");
-  else if (state.members === 0 || (state.members === 1 && inviteCode)) setMode("join");
+  else if (state.members === 0 || (state.members >= 1 && !state.full && inviteCode)) setMode("join");
   else setMode("login");
 }
 $("switch").addEventListener("click", () => setMode(mode === "join" ? "login" : "join"));
@@ -993,7 +996,7 @@ function setAv(img, id) {
   if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
   img.classList.toggle("st", st);
 }
-const partnerId = () => roomMembers.find((m) => m.id !== meId)?.id;
+const partnerId = () => (roomMembers.length === 2 ? roomMembers.find((m) => m.id !== meId)?.id : undefined);   // グループでは「ふたり用」の相手はいない
 function refreshAvatars() {
   const pid = partnerId();
   setAv($("peer-av"), pid); setAv($("call-av"), pid); setAv($("my-av"), meId);
@@ -1015,11 +1018,16 @@ async function squareJpeg(file, side = 256) {   // 中央を正方形に切り�
   ctx.drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, side, side);
   return new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
 }
-function setPartner(name) {
+function setPartner(fallback) {
+  const others = roomMembers.filter((m) => m.id !== meId);
+  const name = others.length ? others[0].name : roomMembers.length ? null : fallback;
   partnerName = name;
-  $("partner").textContent = name ? `${name} 💕` : "ハムハムトーク";
+  const grp = isGroup() && (others.length >= 2 || groupOn);
+  $("partner").textContent = grp ? `ハムハムトークグループ（${roomMembers.length || 1}人）` : name ? `${name} 💕` : "ハムハムトーク";
   $("banner").hidden = !!name;
-  $("call-btn").hidden = $("vcall-btn").hidden = !name;
+  $("call-btn").hidden = $("vcall-btn").hidden = !name || others.length > 1;   // 通話はふたりのとき
+  $("group-btn").firstChild.textContent = groupOn ? "👥 友だちを招待する" : "👥 ハムハムトークグループにする";
+  $("group-sub").textContent = groupOn ? `リンクをコピーして送るはむ（いま${roomMembers.length}人 / 最大${state?.cap ?? 8}人）` : "3人目以降も、招待リンクで入れるようになるはむ";
 }
 
 function connect() {
@@ -1038,7 +1046,7 @@ setInterval(() => { if (ws?.readyState === 1 && document.visibilityState === "vi
 
 function handle(d) {
   if (d.t === "init") {
-    meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary;
+    meId = d.me; partnerRead = d.partnerRead; anniversary = d.anniversary; groupOn = !!d.group; reads = d.reads ?? {};
     roomMembers = d.members ?? []; birthdays = d.birthdays ?? {};
     tally = d.tally ?? {}; gameUI?.setState(d.games?.suika ?? null, tally); othUI?.setState(d.games?.othello ?? null, tally);
     const first = !handle.started; handle.started = true;
@@ -1055,7 +1063,7 @@ function handle(d) {
     if (!mine) buzz(80); // 開いているときも軽くブルッ（Android）
     if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
-    if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); render(false); }
+    if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); reads[d.by] = Math.max(reads[d.by] ?? 0, d.id); render(false); }
   } else if (d.t === "game") {
     tally = d.tally ?? tally;
     const ui = d.g === "suika" ? gameUI : othUI, label = d.g === "suika" ? "合体ゲーム" : "オセロ";
@@ -1074,7 +1082,11 @@ function handle(d) {
     handleRtc(d);
   } else if (d.t === "partner") {
     if (d.id && !roomMembers.some((m) => m.id === d.id)) roomMembers.push({ id: d.id, name: d.name, avatar: "" });
-    setPartner(d.name); renderDates(); refreshAvatars(); toast(`${d.name} がおへやに来たはむ🐹💕`);
+    reads[d.id] = reads[d.id] ?? 0;
+    setPartner(d.name); renderDates(); refreshAvatars(); toast(`${d.name} が${isGroup() ? "グループ" : "おへや"}に来たはむ🐹💕`);
+  } else if (d.t === "group") {
+    groupOn = !!d.on; if (state) { state.group = groupOn; state.cap = d.cap; }
+    setPartner(); refreshAvatars(); toast("ハムハムトークグループになったはむ👥💕");
   } else if (d.t === "anniv") {
     anniversary = d.date || null; showDays();
   } else if (d.t === "bday") {
@@ -1129,7 +1141,14 @@ function updateRow(row, m, cont, tail) {
   row.classList.toggle("pending", !m.id);
   row.classList.toggle("cont", cont);
   row.classList.toggle("tail", tail);
-  const text = (m.sender === meId && m.id && m.id <= partnerRead ? "既読<br>" : "") + (m.id ? fmtTime(m.ts) : "送信中");
+  const grp = isGroup();
+  let readTxt = "";
+  if (m.sender === meId && m.id) {
+    if (grp) { const n = Object.values(reads).filter((r) => r >= m.id).length; if (n) readTxt = `既読 ${n}<br>`; }
+    else if (m.id <= partnerRead) readTxt = "既読<br>";
+  }
+  const who = grp && m.sender !== meId ? esc(roomMembers.find((x) => x.id === m.sender)?.name ?? "") + "<br>" : "";
+  const text = who + readTxt + (m.id ? fmtTime(m.ts) : "送信中");
   if (m.kind === "image") { const im = row.querySelector("img.photo"); if (im) im.dataset.id = m.body.split("|")[0]; }
   if (m.sender !== meId) setAv(row.firstChild, m.sender);
   const meta = row.lastChild;
@@ -1449,6 +1468,15 @@ text.addEventListener("focus", () => { $("stickers").hidden = true; $("sticker-b
 // ---- メニュー ----
 $("menu-btn").addEventListener("click", () => $("menu").showModal());
 $("menu-close").addEventListener("click", () => $("menu").close());
+$("group-btn").addEventListener("click", async () => {
+  $("menu").close();
+  if (!groupOn && !confirm("ハムハムトークグループにするはむ？\n招待リンクがあれば、3人目以降も入れるようになります。（もとには戻せません）\n通話とふたり用ゲームは、ふたりのときだけ使えます。")) return;
+  const r = await api("/api/group", { method: "POST", body: "{}" }).catch(() => null);
+  if (!r?.ok) return toast("うまくいかなかったはむ…");
+  groupOn = true; state = await api("/api/state"); setPartner();
+  if (state.invite) copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！グループに呼ぶ人に送ってね👥");
+  else toast("いまは満員のグループはむ");
+});
 $("invite-btn").addEventListener("click", () => copy(`${location.origin}/#invite=${state.invite}`, "招待リンクをコピーしたはむ！あの人に送ってね"));
 $("game-btn").addEventListener("click", () => openGame(gameUI));
 $("oth-btn").addEventListener("click", () => openGame(othUI));
