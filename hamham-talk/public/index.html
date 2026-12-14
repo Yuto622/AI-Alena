@@ -141,6 +141,7 @@ header .name { font-weight: 900; font-size: 17px; white-space: nowrap; overflow:
   header .ibtn .i { width: 22px; height: 22px; }
 }
 header .who { min-width: 48px; }
+input.vh { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 #rooms-bar { display: flex; gap: 8px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; background: rgba(255,255,255,.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); flex-shrink: 0; }
 #rooms-bar::-webkit-scrollbar { display: none; }
 #rooms-bar button { flex: 0 0 auto; max-width: 46vw; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--sub); background: rgba(0,0,0,.05); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -480,7 +481,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   </div>
   <form id="composer">
     <button type="button" class="ibtn" id="photo-btn" aria-label="写真"><svg class="i" viewBox="0 0 24 24"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
-    <input type="file" id="photo" accept="image/*" multiple hidden>
+    <input type="file" id="photo" accept="image/*" multiple class="vh" tabindex="-1">
     <button type="button" class="ibtn" id="sticker-btn" aria-label="スタンプ"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.3 14c.9 1.6 2.1 2.4 3.7 2.4s2.8-.8 3.7-2.4"/><circle cx="9" cy="10" r=".6" fill="currentColor"/><circle cx="15" cy="10" r=".6" fill="currentColor"/></svg></button>
     <div class="field">
       <textarea id="text" rows="1" placeholder="メッセージ" enterkeyhint="send"></textarea>
@@ -515,7 +516,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   </div>
   <div id="album-body"><div class="agrid" id="album-home"></div><div class="pgrid" id="album-photos" hidden></div></div>
   <div id="album-bar" hidden></div>
-  <input type="file" id="album-file" accept="image/*" multiple hidden>
+  <input type="file" id="album-file" accept="image/*" multiple class="vh" tabindex="-1">
 </div>
 <div id="game" hidden>
   <div class="ahead">
@@ -553,7 +554,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   <div id="avatar-grid"></div>
   <button class="item" id="avatar-photo" type="button">📷 写真からえらぶ<small>まん中を丸く切りぬいて使うはむ</small></button>
   <button class="item" id="avatar-reset" type="button">↩︎ もとにもどす</button>
-  <input type="file" id="avatar-file" accept="image/*" hidden>
+  <input type="file" id="avatar-file" accept="image/*" class="vh" tabindex="-1">
   <button class="close" id="avatar-close" type="button">とじる</button>
 </dialog>
 <dialog id="picker">
@@ -641,6 +642,22 @@ const isGroup = () => groupOn || roomMembers.length > 2;
 const messages = new Map();   // id -> message
 const pending = new Map();    // cid -> 送信中のメッセージ
 let hamuMode = store.get("hamu") === "1";
+// 古い iPhone でも動くように、なければ自前で作る
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : [...crypto.getRandomValues(new Uint8Array(16))].map((x) => x.toString(16).padStart(2, "0")).join(""));
+/** 写真を読みこむ。iPhone で createImageBitmap が使えない・失敗するときは <img> で読む（向きも正しくなる） */
+async function loadImage(file) {
+  try { if (window.createImageBitmap) { const b = await createImageBitmap(file, { imageOrientation: "from-image" }); return { src: b, w: b.width, h: b.height }; } } catch {}
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.decoding = "async"; im.src = url;
+    await new Promise((ok, ng) => { im.onload = ok; im.onerror = () => ng(new Error("この写真は読みこめなかったはむ")); });
+    return { src: im, w: im.naturalWidth, h: im.naturalHeight };
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 30000); }
+}
+const canvasJpeg = (canvas, q) => new Promise((ok, ng) => {
+  const viaUrl = () => { try { const bin = atob(canvas.toDataURL("image/jpeg", q).split(",")[1]); ok(new Blob([Uint8Array.from(bin, (c) => c.charCodeAt(0))], { type: "image/jpeg" })); } catch (e) { ng(e); } };
+  if (canvas.toBlob) canvas.toBlob((b) => (b ? ok(b) : viaUrl()), "image/jpeg", q); else viaUrl();
+});
 const buzz = (ms) => { try { navigator.vibrate?.(ms); } catch {} };
 
 function toast(text) {
@@ -1078,11 +1095,11 @@ function buildAvatarPicker() {
   }
 }
 async function squareJpeg(file, side = 256) {   // 中央を正方形に切りぬいて縮小
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const m = Math.min(bmp.width, bmp.height), c = document.createElement("canvas"); c.width = c.height = side;
+  const { src, w: bw, h: bh } = await loadImage(file);
+  const m = Math.min(bw, bh), c = document.createElement("canvas"); c.width = c.height = side;
   const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, side, side);
-  ctx.drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, side, side);
-  return new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
+  ctx.drawImage(src, (bw - m) / 2, (bh - m) / 2, m, m, 0, 0, side, side);
+  return canvasJpeg(c, 0.86);
 }
 function setPartner(fallback) {
   const others = roomMembers.filter((m) => m.id !== meId);
@@ -1308,7 +1325,7 @@ function sendVisibility() {
 document.addEventListener("visibilitychange", () => { sendVisibility(); markRead(); if (state && document.visibilityState === "visible") applyDay(); });
 
 function send(kind, body) {
-  const cid = crypto.randomUUID();
+  const cid = uid();
   const wire = { t: "msg", kind, body, cid };
   pending.set(cid, { wire, local: { sender: meId, kind, body, ts: Date.now() } });
   if (ws?.readyState === 1) ws.send(JSON.stringify(wire));
@@ -1341,16 +1358,16 @@ $("hamu").addEventListener("click", () => {
 // ---- 写真 ----
 const MAX_SIDE = 1280;
 async function toJpeg(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
-  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const { src, w: bw, h: bh } = await loadImage(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(bw, bh));
+  const w = Math.max(1, Math.round(bw * scale)), h = Math.max(1, Math.round(bh * scale));
   const canvas = document.createElement("canvas"); canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(bmp, 0, 0, w, h);
-  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+  const ctx = canvas.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(src, 0, 0, w, h);
+  const blob = await canvasJpeg(canvas, 0.82);
   return { blob, w, h };
 }
 async function sendPhoto(file) {
-  const cid = crypto.randomUUID();
+  const cid = uid();
   let preview;
   try {
     const { blob, w, h } = await toJpeg(file);
@@ -1367,7 +1384,8 @@ async function sendPhoto(file) {
     else throw new Error("つながってないはむ。もういちど送ってね");
   } catch (err) {
     pending.delete(cid); render(false);
-    toast(err.message?.includes("はむ") ? err.message : "写真を送れなかったはむ…");
+    console.error(err);
+    toast(err?.message?.includes("はむ") ? err.message : `写真を送れなかったはむ…（${String(err?.name ?? "")} ${String(err?.message ?? "").slice(0, 60)}）`);
   }
 }
 $("photo-btn").addEventListener("click", () => $("photo").click());
