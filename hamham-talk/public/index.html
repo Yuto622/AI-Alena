@@ -127,6 +127,20 @@ header {
 header .avatar { width: 46px; height: 46px; border-radius: 16px; box-shadow: 0 0 0 2.5px #fff, 0 6px 14px var(--shadow); animation: bob 5s ease-in-out infinite; flex-shrink: 0; }
 header .who { flex: 1; min-width: 0; }
 header .name { font-weight: 900; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
+/* 小さい画面（iPhone mini など）：ボタンをつめて、名前とボタンが全部おさまるようにする */
+@media (max-width: 430px) {
+  header { gap: 4px; padding: 8px 6px 8px 10px; }
+  header .avatar { width: 40px; height: 40px; border-radius: 14px; margin-right: 6px; }
+  header .ibtn { width: 38px; height: 44px; }
+  header .name { font-size: 16px; }
+}
+@media (max-width: 350px) {
+  header { gap: 1px; }
+  header .avatar { width: 34px; height: 34px; margin-right: 4px; }
+  header .ibtn { width: 35px; }
+  header .ibtn .i { width: 22px; height: 22px; }
+}
+header .who { min-width: 48px; }
 #rooms-bar { display: flex; gap: 8px; padding: 6px 12px 8px; overflow-x: auto; scrollbar-width: none; background: rgba(255,255,255,.7); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); flex-shrink: 0; }
 #rooms-bar::-webkit-scrollbar { display: none; }
 #rooms-bar button { flex: 0 0 auto; max-width: 46vw; padding: 7px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--sub); background: rgba(0,0,0,.05); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -614,7 +628,8 @@ if (location.hash || location.search) history.replaceState(null, "", location.pa
 const groupsKey = "groups";
 const knownGroups = () => { try { return JSON.parse(store.get(groupsKey) ?? "[]").filter((g) => /^g-[0-9a-f]{16}$/.test(g?.id)); } catch { return []; } };
 const saveGroup = (id, title) => { const list = knownGroups().filter((g) => g.id !== id); list.unshift({ id, title: title || "ハムハムトークグループ" }); store.set(groupsKey, JSON.stringify(list.slice(0, 20))); };
-const goRoom = (id) => { if (id) { location.hash = `g=${id}`; location.reload(); } else location.assign("/"); };   // "/" へは別ページとして移動（#のぶんだけ変わるときは読み込みなおす）
+// かならずページを読み込みなおして移る（# だけの変更だと、iPhone では読み込みなおされないことがある）
+const goRoom = (id) => location.assign(id ? `/?g=${id}&t=${Date.now()}` : `/?t=${Date.now()}`);
 const inviteUrl = (code) => `${location.origin}/#${roomId ? `g=${roomId}&` : ""}invite=${code}`;
 
 let token = store.get(TK);
