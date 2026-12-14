@@ -20,6 +20,7 @@ const MAX_SDP = 20000;
 const STUN = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 
 const MIN_PASSWORD = 6;
+const REACTIONS = ["👍", "❤️", "😆", "😮", "😢", "🙏"]; // メッセージにつけられるリアクション（1人1つ）
 const GROUP_MAX = 8; // ハムハムトークグループの人数の上限
 const MAX_FAILS = 5; // これ以上まちがえると、しばらくログインできなくなる
 
@@ -103,6 +104,7 @@ export class Room extends DurableObject {
       CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, ts INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS album_items (album INTEGER NOT NULL, image TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (album, image));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, member INTEGER NOT NULL, ts INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS reactions (msg INTEGER NOT NULL, member INTEGER NOT NULL, emoji TEXT NOT NULL, PRIMARY KEY (msg, member));
       CREATE TABLE IF NOT EXISTS links (member INTEGER NOT NULL, room TEXT NOT NULL, title TEXT NOT NULL, token TEXT NOT NULL, PRIMARY KEY (member, room));
       CREATE TABLE IF NOT EXISTS avatars (member INTEGER PRIMARY KEY, data BLOB NOT NULL, ts INTEGER NOT NULL);
     `);
@@ -512,6 +514,7 @@ export class Room extends DurableObject {
       games: { suika: JSON.parse(this.get("game:suika") ?? "null"), othello: JSON.parse(this.get("game:othello") ?? "null") },
       tally: JSON.parse(this.get("tally") ?? "{}"),
       birthdays: JSON.parse(this.get("birthdays") ?? "{}"),
+      reactions: this.sql.exec("SELECT msg, member, emoji FROM reactions WHERE msg >= ?", messages[0]?.id ?? 0).toArray(),
       messages,
     };
   }
@@ -553,6 +556,16 @@ export class Room extends DurableObject {
       const id = Number(data.id) || 0;
       this.sql.exec("UPDATE members SET read_id = MAX(read_id, ?) WHERE id = ?", id, meId);
       this.broadcast({ t: "read", by: meId, id });
+    } else if (data.t === "react") {
+      // リアクション：同じものをもう一度押すと消える。ちがうものを押すと入れかわる（1人1つ）
+      const id = Number(data.id) || 0;
+      const e = REACTIONS.includes(data.e) ? data.e : "";
+      if (!this.sql.exec("SELECT 1 FROM messages WHERE id = ?", id).toArray().length) return;
+      const cur = this.sql.exec("SELECT emoji FROM reactions WHERE msg = ? AND member = ?", id, meId).toArray()[0]?.emoji ?? "";
+      const next = e === cur ? "" : e;
+      if (next) this.sql.exec("INSERT OR REPLACE INTO reactions (msg, member, emoji) VALUES (?, ?, ?)", id, meId, next);
+      else this.sql.exec("DELETE FROM reactions WHERE msg = ? AND member = ?", id, meId);
+      this.broadcast({ t: "react", id, by: meId, e: next });
     } else if (data.t === "game") {
       this.gameMsg(meId, data);
     } else if (data.t === "rtc") {

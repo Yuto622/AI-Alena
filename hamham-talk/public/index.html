@@ -203,6 +203,21 @@ header .days.hot {
 .row.mine:not(.tail) .bubble { border-bottom-right-radius: 8px; }
 .row.mine.tail .bubble { border-bottom-right-radius: 6px; }
 .row.mine.cont .bubble { border-top-right-radius: 8px; }
+.col { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: min(78%, 480px); }
+.row.mine .col { align-items: flex-end; }
+.col > .bubble { max-width: 100%; }
+.col > .bubble, .col > .stk, .col > .sticker, .col .photo { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.rx { display: flex; flex-wrap: wrap; gap: 4px; margin: -5px 6px 3px; position: relative; z-index: 1; }
+.rx:empty { display: none; }
+.rx button { display: inline-flex; align-items: center; gap: 3px; padding: 2px 7px; border-radius: 999px; font-size: 14px; line-height: 1.35; background: #fff; box-shadow: 0 0 0 1.5px var(--line), 0 2px 6px var(--shadow); color: var(--sub); font-weight: 700; }
+.rx button.me { box-shadow: 0 0 0 1.5px var(--btn1, #ff7aa8), 0 2px 6px var(--shadow); background: #fff5f8; }
+.rx button small { font-size: 11px; }
+#rxbar { position: fixed; z-index: 40; display: flex; gap: 2px; padding: 6px 8px; border-radius: 999px; background: #fff; box-shadow: 0 10px 30px rgba(60,30,40,.28), 0 0 0 1px var(--line); animation: rxin .16s cubic-bezier(.2,1.5,.4,1) both; }
+#rxbar[hidden] { display: none; }
+#rxbar button { width: 42px; height: 42px; font-size: 26px; line-height: 1; border-radius: 50%; display: grid; place-items: center; transition: transform .12s; }
+#rxbar button:active { transform: scale(1.3); }
+#rxbar button.me { background: #ffe9f0; }
+@keyframes rxin { from { opacity: 0; transform: scale(.7) translateY(8px); } to { opacity: 1; transform: none; } }
 .meta { font-size: 11px; font-weight: 500; color: var(--sub); line-height: 1.3; text-align: right; flex-shrink: 0; padding-bottom: 2px; }
 .row:not(.mine) .meta { text-align: left; }
 .row:not(.tail) .meta { display: none; }
@@ -492,6 +507,7 @@ dialog .item.with-av .av-lg.st { object-fit: contain; padding: 4px; }
   </form>
 </div>
 
+<div id="rxbar" hidden></div>
 <dialog id="menu">
   <h2>せってい</h2>
   <button class="item" id="game-btn">🎮 はむはむ合体ゲーム<small>スタンプを合体させて「大好き」をめざす。ひとりでも、ふたりで交互にも</small></button>
@@ -643,6 +659,8 @@ let roomMembers = [], birthdays = {}, partnerName = null, groupOn = false, reads
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const isGroup = () => groupOn || roomMembers.length > 2;
 const messages = new Map();   // id -> message
+const reactions = new Map();  // メッセージ id -> { メンバー id: 絵文字 }
+const RX = ["👍", "❤️", "😆", "😮", "😢", "🙏"];
 const pending = new Map();    // cid -> 送信中のメッセージ
 let hamuMode = store.get("hamu") === "1";
 // 古い iPhone でも動くように、なければ自前で作る
@@ -1151,6 +1169,8 @@ function handle(d) {
     const first = !handle.started; handle.started = true;
     messages.clear();
     for (const m of d.messages) messages.set(m.id, m);
+    reactions.clear();
+    for (const r of d.reactions ?? []) (reactions.get(r.msg) ?? reactions.set(r.msg, {}).get(r.msg))[r.member] = r.emoji;
     // つなぎなおしたときに、読んでいる位置が飛ばないようにする（最初の 1 回だけ下まで）
     setPartner(d.partner); renderDates(); applyDay(); refreshAvatars(); render(first || nearBottom()); markRead();
   } else if (d.t === "msg") {
@@ -1163,6 +1183,12 @@ function handle(d) {
     if (isLove(d.m)) loveBurst();
   } else if (d.t === "read") {
     if (d.by !== meId) { partnerRead = Math.max(partnerRead, d.id); reads[d.by] = Math.max(reads[d.by] ?? 0, d.id); render(false); }
+  } else if (d.t === "react") {
+    const cur = reactions.get(d.id) ?? {};
+    if (d.e) cur[d.by] = d.e; else delete cur[d.by];
+    if (Object.keys(cur).length) reactions.set(d.id, cur); else reactions.delete(d.id);
+    render(false);
+    if (d.e && d.by !== meId && messages.get(d.id)?.sender === meId) buzz(30);
   } else if (d.t === "game") {
     tally = d.tally ?? tally;
     const ui = d.g === "suika" ? gameUI : othUI, label = d.g === "suika" ? "合体ゲーム" : "オセロ";
@@ -1231,7 +1257,10 @@ function buildRow(m) {
   }
   const meta = document.createElement("div"); meta.className = "meta";
   const av = document.createElement("img"); av.className = "av"; av.alt = ""; av.decoding = "async";
-  row.append(av, body, meta);
+  const col = document.createElement("div"); col.className = "col";
+  const rx = document.createElement("div"); rx.className = "rx";
+  col.append(body, rx);
+  row.append(av, col, meta);
   if (animateNew) { row.classList.add("pop"); row.addEventListener("animationend", (e) => { if (e.target === row) { row.classList.remove("pop"); if (pinned) log.scrollTop = log.scrollHeight; } }); }
   return row;
 }
@@ -1240,6 +1269,22 @@ function updateRow(row, m, cont, tail) {
   row.classList.toggle("pending", !m.id);
   row.classList.toggle("cont", cont);
   row.classList.toggle("tail", tail);
+  row.dataset.mid = m.id ?? "";
+  // リアクション（同じ絵文字をまとめて、人数を出す。自分がつけたものは色つき）
+  const rs = m.id ? reactions.get(m.id) : null, sig = rs ? JSON.stringify(rs) : "";
+  const rxEl = row.querySelector(".rx");
+  if (rxEl && rxEl._sig !== sig) {
+    rxEl._sig = sig; rxEl.replaceChildren();
+    const by = {};
+    for (const [who, e] of Object.entries(rs ?? {})) (by[e] ??= []).push(Number(who));
+    for (const e of RX) if (by[e]) {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.e = e; b.textContent = e;
+      if (by[e].includes(meId)) b.className = "me";
+      if (by[e].length > 1) { const n = document.createElement("small"); n.textContent = by[e].length; b.append(n); }
+      b.title = by[e].map((id) => roomMembers.find((x) => x.id === id)?.name ?? "").join("、");
+      rxEl.append(b);
+    }
+  }
   const grp = isGroup();
   let readTxt = "";
   if (m.sender === meId && m.id) {
@@ -1320,6 +1365,38 @@ function fitViewport() {
 vv?.addEventListener("resize", fitViewport); vv?.addEventListener("scroll", fitViewport);
 fitViewport();
 $("down").addEventListener("click", () => log.scrollTo({ top: log.scrollHeight, behavior: "smooth" }));
+// ---- リアクション：メッセージを長押し（PC は右クリック）すると、絵文字をえらべる ----
+const rxbar = $("rxbar");
+let rxTimer = 0, rxStart = null, rxJustOpened = 0;
+const sendReact = (id, e) => { if (ws?.readyState === 1) ws.send(JSON.stringify({ t: "react", id, e })); else toast("つながってないはむ…"); };
+function openRx(row) {
+  const id = Number(row.dataset.mid); if (!id) return;
+  const mine = reactions.get(id)?.[meId];
+  rxbar.replaceChildren(...RX.map((e) => { const b = document.createElement("button"); b.type = "button"; b.textContent = e; if (e === mine) b.className = "me"; b.addEventListener("click", () => { sendReact(id, e); closeRx(); }); return b; }));
+  rxbar.hidden = false;
+  const r = (row.querySelector(".col")?.firstChild ?? row).getBoundingClientRect(), w = rxbar.offsetWidth, h = rxbar.offsetHeight;
+  rxbar.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  rxbar.style.top = `${r.top - h - 8 > 60 ? r.top - h - 8 : Math.min(innerHeight - h - 8, r.bottom + 8)}px`;
+  rxJustOpened = Date.now(); buzz(15);
+}
+function closeRx() { rxbar.hidden = true; }
+const rxRow = (t) => (t instanceof Element && t.closest(".col") && !t.closest(".rx") ? t.closest(".row") : null);
+log.addEventListener("pointerdown", (e) => {
+  const row = rxRow(e.target); clearTimeout(rxTimer);
+  if (!row || e.button > 0) return;
+  rxStart = { x: e.clientX, y: e.clientY };
+  rxTimer = setTimeout(() => { rxStart = null; openRx(row); }, 450);
+}, { passive: true });
+log.addEventListener("pointermove", (e) => { if (rxStart && Math.hypot(e.clientX - rxStart.x, e.clientY - rxStart.y) > 10) { clearTimeout(rxTimer); rxStart = null; } }, { passive: true });
+for (const ev of ["pointerup", "pointercancel", "scroll"]) log.addEventListener(ev, () => { clearTimeout(rxTimer); rxStart = null; }, { passive: true });
+log.addEventListener("contextmenu", (e) => { const row = rxRow(e.target); if (!row) return; e.preventDefault(); clearTimeout(rxTimer); if (rxbar.hidden) openRx(row); });
+// 長押しのあとに出るクリック（写真が開くなど）は止める
+log.addEventListener("click", (e) => {
+  if (Date.now() - rxJustOpened < 600) { e.stopPropagation(); e.preventDefault(); return; }
+  const chip = e.target instanceof Element ? e.target.closest(".rx button") : null;
+  if (chip) sendReact(Number(chip.closest(".row").dataset.mid), chip.dataset.e);   // ついているリアクションを押すと、自分もつける／はずす
+}, true);
+document.addEventListener("pointerdown", (e) => { if (!rxbar.hidden && !rxbar.contains(e.target)) closeRx(); }, true);
 log.addEventListener("pointerdown", () => { $("stickers").hidden = true; $("sticker-btn").classList.remove("on"); }, { passive: true });
 
 function markRead() {
