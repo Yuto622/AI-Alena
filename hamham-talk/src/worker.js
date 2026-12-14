@@ -53,6 +53,17 @@ export default {
     };
     if (url.pathname.startsWith("/api/")) return toRoom(request);
 
+    // ホーム画面に追加したアプリが、追加したときの部屋を、ログインしたまま開けるようにする
+    if (url.pathname === "/manifest.webmanifest") {
+      const m = await (await env.ASSETS.fetch(new Request(`${url.origin}/manifest.webmanifest`))).json();
+      const q = new URLSearchParams();
+      const g = url.searchParams.get("g") ?? "", login = url.searchParams.get("login") ?? "";
+      if (/^g-[0-9a-f]{16}$/.test(g)) q.set("g", g);
+      if (/^[0-9a-f]{48}$/.test(login)) q.set("login", login);
+      if ([...q].length) m.start_url = `/?${q}`;
+      return new Response(JSON.stringify(m), { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "no-store" } });
+    }
+
     if (url.pathname.startsWith("/stickers/")) {
       const token = url.searchParams.get("token") ?? "";
       const who = await toRoom(new Request(`${url.origin}/api/state?token=${encodeURIComponent(token)}`)).then((r) => r.json());
@@ -79,6 +90,7 @@ export class Room extends DurableObject {
       CREATE TABLE IF NOT EXISTS albums (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, ts INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS album_items (album INTEGER NOT NULL, image TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (album, image));
       CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, member INTEGER NOT NULL, ts INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS links (member INTEGER NOT NULL, room TEXT NOT NULL, title TEXT NOT NULL, token TEXT NOT NULL, PRIMARY KEY (member, room));
       CREATE TABLE IF NOT EXISTS avatars (member INTEGER PRIMARY KEY, data BLOB NOT NULL, ts INTEGER NOT NULL);
     `);
     // ログイン制にする前に作られたおへや用の列追加（すでにあれば何もしない）
@@ -252,6 +264,21 @@ export class Room extends DurableObject {
 
     // ---- ハムハムアルバム（ふたりで作る共有アルバム。ぜんぶ = これまでの写真すべて）----
     if (path === "/api/albums" || path.startsWith("/api/albums/")) return this.albumApi(request, path, me);
+
+    // この端末とは別の端末（ホーム画面アプリなど）用に、ログイン状態をもうひとつ作る
+    if (path === "/api/session" && request.method === "POST") return json({ token: this.newSession(me.id) });
+
+    // 自分が入っているグループの一覧（ふたりの部屋のアカウントにひもづけて、どの端末からでも開けるようにする）
+    if (path === "/api/links") {
+      if (request.method === "POST") {
+        const b = await request.json().catch(() => ({}));
+        if (!/^g-[0-9a-f]{16}$/.test(b.room ?? "") || !/^[0-9a-f]{48}$/.test(b.token ?? "")) return json({ error: "bad link" }, 400);
+        if (this.sql.exec("SELECT COUNT(*) AS n FROM links WHERE member = ?", me.id).one().n >= 20) this.sql.exec("DELETE FROM links WHERE member = ? AND room != ?", me.id, b.room);
+        this.sql.exec("INSERT OR REPLACE INTO links (member, room, title, token) VALUES (?, ?, ?, ?)", me.id, b.room, String(b.title ?? "").slice(0, 20) || "ハムハムトークグループ", b.token);
+        return json({ ok: true });
+      }
+      return json({ links: this.sql.exec("SELECT room, title, token FROM links WHERE member = ?", me.id).toArray() });
+    }
 
     if (path === "/api/logout" && request.method === "POST") {
       this.sql.exec("DELETE FROM sessions WHERE token = ?", token);

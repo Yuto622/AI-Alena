@@ -929,7 +929,37 @@ function setMode(next) {
   $("gate-error").textContent = "";
   $("auth").hidden = false;
 }
+/** 入っているグループを、ふたりの部屋のアカウントにひもづけて覚える。別の端末やホーム画面アプリでも、ログインしなおさずに開ける */
+const coupleFetch = (path, opts = {}) => fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${store.get("token")}` } });
+async function pushLink(g) {
+  const t = store.get(`token:${g.id}`); if (!t || !store.get("token")) return;
+  const m = await fetch(`/api/session?room=${g.id}`, { method: "POST", headers: { Authorization: `Bearer ${t}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (m?.token) await coupleFetch("/api/links", { method: "POST", body: JSON.stringify({ room: g.id, title: g.title, token: m.token }) }).catch(() => {});
+}
+async function syncGroups() {
+  if (!store.get("token")) return;
+  try {
+    const r = await coupleFetch("/api/links"); if (!r.ok) return;
+    const links = (await r.json()).links ?? [];
+    for (const l of links) {
+      if (!store.get(`token:${l.room}`)) store.set(`token:${l.room}`, l.token);
+      if (!knownGroups().some((g) => g.id === l.room)) saveGroup(l.room, l.title);
+    }
+    const have = new Set(links.map((l) => l.room));
+    for (const g of knownGroups()) if (!have.has(g.id)) await pushLink(g);
+  } catch {}
+}
+/** 「ホーム画面に追加」したアプリが、いまの部屋をログインしたまま開くようにする */
+async function setHomeLink() {
+  try {
+    let t = store.get(`hs:${TK}`);
+    if (!t) { const m = await api("/api/session", { method: "POST" }); if (!m.token) return; t = m.token; store.set(`hs:${TK}`, t); }
+    document.querySelector('link[rel="manifest"]').href = `/manifest.webmanifest?login=${t}${roomId ? `&g=${roomId}` : ""}`;
+  } catch {}
+}
+let freshLogin = false;
 async function boot() {
+  if (roomId && !token) { await syncGroups(); token = store.get(TK); }
   state = await api("/api/state");
   if (state.me && !state.me.needsPassword) return startChat();
   $("gate").hidden = false; buildFx($("gate-fx"), "ambient");
@@ -946,7 +976,7 @@ $("auth").addEventListener("submit", async (e) => {
     .catch(() => ({ error: "つながらなかったはむ…" }));
   $("auth-btn").disabled = false;
   if (!res.ok) { $("gate-error").textContent = res.error; return; }
-  if (res.token) { token = res.token; store.set(TK, token); }
+  if (res.token) { token = res.token; store.set(TK, token); store.set(`hs:${TK}`, ""); freshLogin = true; }
   state = await api("/api/state");
   startChat();
 });
@@ -955,6 +985,9 @@ $("auth").addEventListener("submit", async (e) => {
 function startChat() {
   $("gate").hidden = true; $("app").hidden = false;
   groupOn = !!state.group || !!roomId; if (roomId) saveGroup(roomId, state.title);
+  setHomeLink();
+  // ログインしなおした直後は、ほかの端末用の鍵も作りなおす
+  (roomId && freshLogin ? pushLink({ id: roomId, title: state.title }) : Promise.resolve()).then(syncGroups).then(() => setPartner(state.partner));
   setPartner(state.partner);
   $("hamu").setAttribute("aria-pressed", hamuMode);
   for (const name of IMG_STICKERS) {
@@ -1569,7 +1602,7 @@ $("logout-btn").addEventListener("click", async () => {
   if (!confirm("ログアウトするはむ？")) return;
   try { await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe(); } catch {}
   await api("/api/logout", { method: "POST" }).catch(() => {});
-  store.set(TK, "");
+  store.set(TK, ""); store.set(`hs:${TK}`, "");
   location.reload();
 });
 $("anniv").addEventListener("change", (e) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "anniv", date: e.target.value })));
