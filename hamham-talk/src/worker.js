@@ -94,7 +94,7 @@ export class Room extends DurableObject {
     return this.sql.exec("SELECT id, name, read_id, avatar FROM members ORDER BY id").toArray();
   }
   /** グループにすると、ふたり以外も招待リンクから入れる（ふだんはふたりだけ） */
-  isGroup() { return this.get("group") === "1"; }
+  isGroup() { return this.env?.ROOM_MODE === "group" || this.get("group") === "1"; }
   cap() { return this.isGroup() ? GROUP_MAX : 2; }
   /** この端末用のログイン状態（セッション）を作る */
   newSession(memberId) {
@@ -244,7 +244,9 @@ export class Room extends DurableObject {
 
     // ---- ハムハムトークグループ：ふたり以外も招待リンクで入れるようにする（もとには戻せない）----
     if (path === "/api/group" && request.method === "POST") {
-      if (!this.isGroup()) {
+      // ふたりの部屋は、あとからグループにはできない（グループは別の部屋として作る）
+      if (!this.isGroup()) return json({ error: "この部屋はふたり専用はむ。グループは別の部屋で作るはむ" }, 403);
+      if (this.get("group") !== "1") {
         this.set("group", "1");
         this.set("ring", "null");
         this.broadcast({ t: "group", on: true, cap: GROUP_MAX });
