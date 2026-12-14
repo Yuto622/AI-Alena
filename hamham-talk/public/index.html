@@ -622,6 +622,7 @@ const hash = readLink(location.href);
 const roomId = /^g-[0-9a-f]{16}$/.test(hash.get("g") ?? "") ? hash.get("g") : "";
 const TK = roomId ? `token:${roomId}` : "token";
 var RM = roomId ? `&room=${roomId}` : "";
+const RMQ = roomId ? `?room=${roomId}` : "";   // 写真やアイコンのアップロード先も、いまの部屋にする
 if (hash.get("login")) store.set(TK, hash.get("login"));
 const inviteCode = hash.get("invite");
 if (location.hash || location.search) history.replaceState(null, "", location.pathname + (roomId ? `#g=${roomId}` : ""));
@@ -1324,7 +1325,7 @@ async function sendPhoto(file) {
     // 送信中は手元のプレビューを薄く表示
     pending.set(cid, { wire: null, local: { sender: meId, kind: "image", body: `x|${w}|${h}`, preview, ts: Date.now() } });
     render(true);
-    const res = await fetch("/api/upload", { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/upload${RMQ}`, { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     const wire = { t: "msg", kind: "image", body: `${data.id}|${w}|${h}`, cid };
@@ -1464,7 +1465,7 @@ async function uploadToAlbum(files) {
   for (const f of files) {
     try {
       const { blob } = await toJpeg(f);
-      const res = await fetch("/api/upload", { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/upload${RMQ}`, { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
       const d = await res.json(); if (!res.ok) throw new Error(d.error);
       ids.push(d.id); ok++;
     } catch {}
@@ -1553,7 +1554,7 @@ $("avatar-file").addEventListener("change", async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   try {
     const blob = await squareJpeg(f);
-    const res = await fetch("/api/avatar", { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(`/api/avatar${RMQ}`, { method: "POST", body: blob, headers: { Authorization: `Bearer ${token}` } });
     const d = await res.json(); if (!res.ok) throw new Error(d.error);
     $("avatar-dlg").close(); toast("アイコンをかえたはむ💕");
   } catch { toast("アイコンをかえられなかったはむ…"); }
