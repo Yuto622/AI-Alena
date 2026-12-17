@@ -182,7 +182,7 @@ export class Room extends DurableObject {
     if (path === "/api/state") {
       if (!me) return json({ me: null, members: members.length, group: this.isGroup(), title: this.get("title"), full: members.length >= this.cap() });
       return json({
-        me: { id: me.id, name: me.name, needsPassword: !me.pass },
+        me: { id: me.id, name: me.name, needsPassword: !this.isGroup() && !me.pass },
         partner: members.find((m) => m.id !== me.id)?.name ?? null,
         group: this.isGroup(), cap: this.cap(), count: members.length, title: this.get("title"), hasGpass: !!this.get("gpass"),
         invite: members.length < this.cap() ? this.get("invite") : null,
@@ -194,7 +194,8 @@ export class Room extends DurableObject {
       const body = await request.json().catch(() => ({}));
       const name = String(body.name ?? "").trim().slice(0, 20);
       if (!name) return json({ error: "なまえを入れてほしいはむ" }, 400);
-      if (!validPassword(body.password)) return json({ error: `パスワードは${MIN_PASSWORD}文字以上にしてほしいはむ` }, 400);
+      // パスワードがあるのは、ふたりのおへやだけ。グループは、なまえだけで入る
+      if (!this.isGroup() && !validPassword(body.password)) return json({ error: `パスワードは${MIN_PASSWORD}文字以上にしてほしいはむ` }, 400);
       if (members.some((m) => sameName(m.name, name))) return json({ error: "そのなまえはもう使われてるはむ", code: "taken" }, 400);
       // グループは、招待リンクのかわりに「あいことば」でも入れる
       const gp = validGroupPass(body.gpass) ? body.gpass : "";
@@ -214,7 +215,7 @@ export class Room extends DurableObject {
         }
         if (!this.get("invite")) this.set("invite", randomHex(16));
       }
-      const pass = await hashPassword(body.password);
+      const pass = this.isGroup() ? "" : await hashPassword(body.password);
       // 待っているあいだに先を越されていないか、もう一度たしかめる
       if (this.members().length !== members.length) return json({ error: "もういちど試してほしいはむ" }, 409);
       const { id } = this.sql
@@ -231,6 +232,7 @@ export class Room extends DurableObject {
         .exec("SELECT id, name, pass, fails, lock_until FROM members")
         .toArray()
         .find((m) => sameName(m.name, String(body.name ?? "")));
+      if (this.isGroup()) return row ? json({ token: this.newSession(row.id) }) : json({ error: "そのなまえの人は、まだいないはむ" }, 401);
       if (!row) return wrong;
       if (row.lock_until > Date.now()) return json({ error: "まちがいが多いはむ。少し待ってからためしてね" }, 429);
       if (!(await checkPassword(String(body.password ?? ""), row.pass))) {
@@ -259,6 +261,7 @@ export class Room extends DurableObject {
 
     if (path === "/api/password" && request.method === "POST") {
       const body = await request.json().catch(() => ({}));
+      if (this.isGroup()) return json({ error: "グループにパスワードはないはむ" }, 400);
       if (!validPassword(body.password)) return json({ error: `パスワードは${MIN_PASSWORD}文字以上にしてほしいはむ` }, 400);
       this.sql.exec("UPDATE members SET pass = ?, fails = 0, lock_until = 0 WHERE id = ?", await hashPassword(body.password), me.id);
       // ほかの端末は、新しいパスワードでログインしなおしてもらう
