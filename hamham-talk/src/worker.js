@@ -21,7 +21,7 @@ const STUN = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:
 
 const MIN_PASSWORD = 6;
 const REACTIONS = ["👍", "❤️", "😆", "😮", "😢", "🙏"]; // メッセージにつけられるリアクション（1人1つ）
-const GROUP_MAX = 8; // ハムハムトークグループの人数の上限
+const GROUP_MAX = 30; // ハムハムトークグループの人数の上限
 const MAX_FAILS = 5; // これ以上まちがえると、しばらくログインできなくなる
 
 /** パスワードは PBKDF2 でハッシュ化して保存する（"salt:hash"） */
@@ -201,8 +201,9 @@ export class Room extends DurableObject {
       const gp = validGroupPass(body.gpass) ? body.gpass : "";
       const gpOk = !!gp && !!this.get("gpass") && (await checkPassword(gp, this.get("gpass")));
       if (members.length >= this.cap()) return json({ error: this.isGroup() ? "このグループはいっぱいはむ" : "ここはふたりだけのおへやはむ🔒" }, 403);
-      if (members.length >= 1 && body.invite !== this.get("invite") && !gpOk) {
-        return json({ error: gp ? "グループのあいことばがちがうはむ" : "招待リンクから開いてほしいはむ" }, 403);
+      // グループは、URL（リンク）を知っていれば、なまえを決めるだけで入れる。ふたりのおへやは招待リンクが必要
+      if (!this.isGroup() && members.length >= 1 && body.invite !== this.get("invite")) {
+        return json({ error: "招待リンクから開いてほしいはむ" }, 403);
       }
       if (members.length === 0) {
         if (this.isGroup()) {
